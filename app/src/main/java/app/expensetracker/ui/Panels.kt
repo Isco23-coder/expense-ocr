@@ -155,6 +155,9 @@ fun PendingBanner(items: List<Pending>, onReview: () -> Unit) {
     }
 }
 
+/** Off because Play Protect blocks sideloaded apps with notification access. */
+private const val PAYMENT_NOTIFICATIONS = false
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
@@ -201,8 +204,8 @@ fun SettingsSheet(
                 }
             }
 
-            // ---- notifications ----
-            SettingCard(
+            // ---- notifications (off: see AndroidManifest.xml) ----
+            if (PAYMENT_NOTIFICATIONS) SettingCard(
                 Icons.Rounded.NotificationsActive, "Payment notifications",
                 "Catches payments from K PLUS, TrueMoney and Krungsri. You confirm each one before it's saved. Other notifications are ignored.",
             ) {

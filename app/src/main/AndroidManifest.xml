@@ -40,16 +40,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Reads payment notifications from K PLUS, TrueMoney and Krungsri only. -->
-        <service
-            android:name=".notify.PaymentListener"
-            android:exported="true"
-            android:label="Expenses – payment notifications"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <!-- Payment notification reading (notify/PaymentListener) is switched off: Google Play
+             Protect blocks sideloaded apps that ask for notification access. To bring it back,
+             re-add the NotificationListenerService <service> entry and set
+             PAYMENT_NOTIFICATIONS = true in ui/Panels.kt. -->
 
         <provider
             android:name="androidx.core.content.FileProvider"
