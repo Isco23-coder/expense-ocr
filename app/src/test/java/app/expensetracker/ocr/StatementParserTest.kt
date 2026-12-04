@@ -1,10 +1,10 @@
 package app.expensetracker.ocr
 
-import app.expensetracker.ui.Category
+import app.expensetracker.model.Category
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 class StatementParserTest {
     private val today = LocalDate.of(2026, 12, 5)
@@ -18,10 +18,10 @@ class StatementParserTest {
         line("All", 90, 290, 60), line("Transfer/Receive", 240, 290),
         line("05 December 2026", 45, 430), line("Today", 930, 430, 100),
         line("Grab", 200, 565, 100), line("-฿ 25.00", 870, 565, 160), line("01:27", 250, 630, 90),
-        line("Transfer to CASPER C***", 200, 780, 450), line("-฿ 105.00", 850, 780, 180), line("O 00:40", 210, 845, 130),
+        line("Transfer to NARIN P***", 200, 780, 450), line("-฿ 105.00", 850, 780, 180), line("O 00:40", 210, 845, 130),
         line("04 December 2026", 45, 970), line("Yesterday", 860, 970, 170),
         line("7-ELEVEN", 200, 1110, 160), line("-B 222.00", 850, 1110, 180), line("22:52", 250, 1175, 90),
-        line("Transfer to Mr. Suwat N***", 200, 1325, 480), line("-฿ 80.00", 870, 1325, 160), line("22:46", 250, 1390, 90),
+        line("Transfer to Mr. Anan K***", 200, 1325, 480), line("-฿ 80.00", 870, 1325, 160), line("22:46", 250, 1390, 90),
         line("Grab", 200, 1540, 100), line("-8 26.00", 870, 1540, 160), line("22:32", 250, 1605, 90),
         line("Grab", 200, 1750, 100), line("-฿ 150.00", 850, 1750, 180), line("17:11", 250, 1815, 90),
         line("LINE MAN", 200, 1960, 180), line("-฿ 89.00", 870, 1960, 160), line("11:19", 250, 2025, 90),
@@ -34,7 +34,7 @@ class StatementParserTest {
         val d5 = LocalDate.of(2026, 12, 5)
         val d4 = LocalDate.of(2026, 12, 4)
         assertEquals(StatementRow(d5, "01:27", "Grab", 2500, false, Category.TRANSPORT), rows[0])
-        assertEquals(StatementRow(d5, "00:40", "Transfer to CASPER C***", 10500, false, null), rows[1])
+        assertEquals(StatementRow(d5, "00:40", "Transfer to NARIN P***", 10500, false, null), rows[1])
         assertEquals(StatementRow(d4, "22:52", "7-ELEVEN", 22200, false, Category.FOOD), rows[2])
         assertEquals(8000L, rows[3].amountSatang)
         assertEquals(2600L, rows[4].amountSatang)

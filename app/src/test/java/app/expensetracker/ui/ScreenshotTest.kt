@@ -1,0 +1,115 @@
+package app.expensetracker.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.dp
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import app.expensetracker.Tab
+import app.expensetracker.data.Expense
+import app.expensetracker.importer.StatementItem
+import app.expensetracker.model.Category
+import java.time.LocalDate
+import java.time.YearMonth
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * Renders the main screens with sample data. Run `./gradlew recordPaparazziDebug` to refresh
+ * the pictures in `app/src/test/snapshots/images`, which the README shows.
+ */
+class ScreenshotTest {
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6, showSystemUi = false, maxPercentDifference = 0.1)
+
+    private val today = LocalDate.now()
+
+    private val sample: List<Expense> = buildList {
+        fun add(daysAgo: Long, baht: Long, cat: Category, note: String) =
+            add(Expense(id = size + 1L, amountSatang = baht * 100, category = cat.name, epochDay = today.minusDays(daysAgo).toEpochDay(), note = note))
+        add(0, 25, Category.TRANSPORT, "Grab · 01:27")
+        add(0, 89, Category.FOOD, "LINE MAN · 12:40")
+        add(0, 145, Category.FOOD, "Café Amazon")
+        add(0, 320, Category.SHOPPING, "Lotus's")
+        val pattern = listOf(420L, 0L, 265L, 890L, 310L, 150L, 1280L, 540L, 0L, 230L, 615L, 380L, 95L, 760L, 0L, 410L, 330L, 1040L, 270L, 180L, 0L, 505L, 640L, 220L, 350L, 0L, 980L, 445L, 300L, 125L, 222L, 80L, 26L, 150L)
+        val cats = listOf(Category.FOOD, Category.TRANSPORT, Category.SHOPPING, Category.FOOD, Category.BILLS, Category.FOOD, Category.FUN)
+        pattern.forEachIndexed { i, b -> if (b > 0) add(i + 1L, b, cats[i % cats.size], "") }
+    }
+
+    @Composable
+    private fun Frame(tab: Tab, title: String, content: @Composable () -> Unit) {
+        // Entrance animations start finished in inspection mode (see rememberEntrance).
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            Box(Modifier.fillMaxSize().background(BgColor)) {
+                Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
+                    Header(tab = tab, title = title, onTitleClick = {}, onTab = {}, onSettings = {})
+                    Box(Modifier.weight(1f)) { content() }
+                }
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, BgColor.copy(alpha = 0.92f), BgColor)))
+                )
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)) {
+                    ActionPill(busy = false, onScreenshot = {}, onCamera = {}, onManual = {})
+                }
+            }
+        } }
+    }
+
+    @Test fun day() = paparazzi.snapshot {
+        Frame(Tab.DAY, YearMonth.from(today).title()) {
+            DayScreen(all = sample, date = today, onSelectDate = {}, onOpenMonth = {}, onOpen = {}, onDelete = {})
+        }
+    }
+
+    @Test fun month() = paparazzi.snapshot {
+        val month = YearMonth.from(today.minusMonths(1))
+        Frame(Tab.MONTH, month.title()) {
+            MonthScreen(all = sample, month = month, onShift = {}, onOpenDay = {}, onOpen = {}, onDelete = {})
+        }
+    }
+
+    @Test fun transactionList() = paparazzi.snapshot {
+        val d = today
+        val y = today.minusDays(1)
+        fun item(key: Int, date: LocalDate, time: String, name: String, baht: Long, cat: Category, saved: Boolean = false) =
+            StatementItem(key, date, time, name, baht * 100, cat, saved)
+        val items = listOf(
+            item(0, d, "01:27", "Grab", 25, Category.TRANSPORT, saved = true),
+            item(1, d, "00:40", "Transfer to NARIN P***", 105, Category.OTHER),
+            item(2, y, "22:52", "7-ELEVEN", 222, Category.FOOD),
+            item(3, y, "22:46", "Transfer to Mr. Anan K***", 80, Category.OTHER),
+            item(4, y, "22:32", "Grab", 26, Category.TRANSPORT),
+            item(5, y, "17:11", "Grab", 150, Category.TRANSPORT),
+            item(6, y, "11:19", "LINE MAN", 89, Category.FOOD),
+        )
+        Frame(Tab.DAY, YearMonth.from(today).title()) {
+            DayScreen(all = sample, date = today, onSelectDate = {}, onOpenMonth = {}, onOpen = {}, onDelete = {})
+        }
+        // The review sheet over the dimmed home screen, as it appears after sharing a list.
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.BottomCenter) {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(CardColor).padding(top = 22.dp)
+                ) {
+                    StatementReview(items, onAdd = {})
+                }
+            }
+        }
+    }
+}
