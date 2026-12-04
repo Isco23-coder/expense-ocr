@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
+import app.expensetracker.ui.CrashDialog
 import app.expensetracker.ui.ExpenseTheme
 import app.expensetracker.ui.HomeScreen
 
@@ -17,6 +18,7 @@ class MainActivity : ComponentActivity() {
     private val vm: ExpenseViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashLog.install(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -24,7 +26,12 @@ class MainActivity : ComponentActivity() {
         )
         // On a rotation the shared pictures were already taken in.
         if (savedInstanceState == null) handleShare(intent)
-        setContent { ExpenseTheme { HomeScreen(vm) } }
+        setContent {
+            ExpenseTheme {
+                HomeScreen(vm)
+                CrashDialog()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

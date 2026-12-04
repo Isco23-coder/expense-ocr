@@ -179,12 +179,13 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             var dupes = 0
             var failed = 0
             var unrelated = 0
+            var error: String? = null
             val added = mutableListOf<Draft>()
             val rows = mutableListOf<StatementRow>()
             withContext(Dispatchers.IO) {
                 val seen = HashSet(dao.hashes())
                 queue.mapNotNullTo(seen) { it.hash }
-                for (uri in uris) {
+                for (uri in uris) try {
                     val img = ImageStore.import(getApplication(), uri)
                     if (img == null) { failed++; continue }
                     if (!seen.add(img.hash)) {
@@ -209,17 +210,26 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                             unrelated++
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    // One bad picture must not close the app; say what happened instead.
+                    failed++
+                    error = e.toString().take(160)
                 }
                 cleanCameraCache()
             }
-            val (items, incoming) = withContext(Dispatchers.IO) { checkRows(rows) }
+            val (items, incoming) = withContext(Dispatchers.IO) {
+                runCatching { checkRows(rows) }.getOrElse { e -> error = e.toString().take(160); emptyList<StatementItem>() to 0 }
+            }
             importing = false
             addToQueue(added)
             val notes = buildList {
                 if (dupes > 0) add(if (dupes == 1) "1 picture was already added — skipped" else "$dupes pictures were already added — skipped")
                 if (unrelated > 0) add(if (unrelated == 1) "That picture isn't a receipt or payment — not added" else "$unrelated pictures aren't receipts or payments — not added")
                 if (failed > 0) add(if (failed == 1) "1 picture couldn't be opened" else "$failed pictures couldn't be opened")
-                if (rows.isNotEmpty() && items.none { !it.alreadySaved }) {
+                error?.let { add("Error: $it") }
+                if (items.isNotEmpty() && items.none { !it.alreadySaved }) {
                     add("All ${items.size} payments in the list are already saved" + if (incoming > 0) " ($incoming incoming skipped)" else "")
                 }
             }
@@ -261,14 +271,14 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
         statement = null
         if (chosen.isEmpty()) return
         viewModelScope.launch {
-            dao.insertAll(chosen.map {
+            runCatching { dao.insertAll(chosen.map {
                 Expense(
                     amountSatang = it.amountSatang,
                     category = it.category.name,
                     epochDay = it.date.toEpochDay(),
                     note = listOfNotNull(it.name, it.time).joinToString(" · "),
                 )
-            })
+            }) }.onFailure { messages.tryEmit("Couldn't save: $it") }
         }
         saved.tryEmit(chosen.sumOf { it.amountSatang })
         val skipped = all.count { it.alreadySaved && it !in chosen }

@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "1.3",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.3.apk",
-  "sha256": "936944d0ab3fc70a165a91bb295834aee30e9244add5e1616027eaedab395efa",
-  "size": 21690702,
-  "notes": ["Transaction-list screenshots: every line is read, lines already saved that day are skipped", "Pictures that aren't a receipt or payment are refused, nothing is saved"]
+  "versionCode": 7,
+  "versionName": "1.3.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.3.1.apk",
+  "sha256": "16e5c2589ae257ae5c15e0eec1699406a68d7e698fc6012c0dd79aa00328b220",
+  "size": 21707086,
+  "notes": ["A picture that can't be read shows an error instead of closing the app", "After a crash, the app shows what went wrong with a Copy button"]
 }
