@@ -46,7 +46,7 @@ fun CrashDialog() {
             TextButton(onClick = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Crash", text))
-                Toast.makeText(context, "Copied — paste it to Claude", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
                 close()
             }) { Text("Copy", color = Lime) }
         },
