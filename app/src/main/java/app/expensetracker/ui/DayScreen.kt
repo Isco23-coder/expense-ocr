@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.expensetracker.data.Expense
+import app.expensetracker.model.Category
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth

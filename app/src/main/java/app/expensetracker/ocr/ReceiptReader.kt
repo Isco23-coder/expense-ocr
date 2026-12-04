@@ -2,16 +2,16 @@ package app.expensetracker.ocr
 
 import android.content.Context
 import android.net.Uri
-import app.expensetracker.ui.Category
+import app.expensetracker.model.Category
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 /**
  * Reads a receipt photo or a bank-transfer screenshot on the device and guesses

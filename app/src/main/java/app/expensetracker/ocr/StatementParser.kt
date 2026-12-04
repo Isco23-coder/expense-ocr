@@ -1,6 +1,6 @@
 package app.expensetracker.ocr
 
-import app.expensetracker.ui.Category
+import app.expensetracker.model.Category
 import java.time.LocalDate
 
 /** One line of recognised text and where it sits on the picture (pixels). */

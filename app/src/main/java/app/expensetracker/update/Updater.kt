@@ -6,15 +6,15 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import app.expensetracker.BuildConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
  * In-app updates from the public GitHub repo. updates/latest.json there says which version

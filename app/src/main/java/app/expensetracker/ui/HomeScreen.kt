@@ -6,26 +6,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.graphics.graphicsLayer
-import app.expensetracker.UpdateState
-import app.expensetracker.update.Updater
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -46,11 +40,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -64,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -84,10 +82,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.expensetracker.ExpenseViewModel
 import app.expensetracker.Tab
 import app.expensetracker.data.Expense
-import kotlinx.coroutines.launch
+import app.expensetracker.update.UpdateState
+import app.expensetracker.update.Updater
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
@@ -279,7 +279,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
 }
 
 @Composable
-private fun Header(tab: Tab, title: String, onTitleClick: () -> Unit, onTab: (Tab) -> Unit, onSettings: () -> Unit) {
+internal fun Header(tab: Tab, title: String, onTitleClick: () -> Unit, onTab: (Tab) -> Unit, onSettings: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -351,7 +351,7 @@ private fun TabToggle(tab: Tab, onTab: (Tab) -> Unit) {
 }
 
 @Composable
-private fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () -> Unit, onManual: () -> Unit) {
+internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () -> Unit, onManual: () -> Unit) {
     Row(
         Modifier.clip(RoundedCornerShape(34.dp)).background(Card2Color).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

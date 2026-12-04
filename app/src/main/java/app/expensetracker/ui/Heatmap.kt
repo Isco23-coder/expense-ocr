@@ -1,7 +1,6 @@
 package app.expensetracker.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -34,12 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 
 private val HeatColors = listOf(
     Color(0xFF262A30),
@@ -138,7 +137,7 @@ private fun HeatCell(
     modifier: Modifier = Modifier,
 ) {
     // Pop in, in reading order, each time the month changes.
-    val pop = remember(trigger) { Animatable(0f) }
+    val pop = rememberEntrance(trigger)
     LaunchedEffect(trigger) {
         delay(14L * order)
         pop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
@@ -190,11 +189,11 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
             sums[w] += dayTotals[i]
             counts[w]++
         }
-        LongArray(7) { if (counts[it] == 0) 0L else sums[it] / counts[it] }
+        LongArray(7) { averageBaht(sums[it], counts[it]) }
     }
     val top = avg.indices.maxByOrNull { avg[it] } ?: 0
     val peak = avg[top].coerceAtLeast(1L)
-    val grow = remember(month) { Animatable(0f) }
+    val grow = rememberEntrance(month)
     LaunchedEffect(month) { grow.animateTo(1f, tween(800, delayMillis = 250, easing = FastOutSlowInEasing)) }
     val topName = DayOfWeek.of(top + 1).getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 
@@ -206,16 +205,18 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
             Text("Weekly rhythm", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text("${topName}s cost most · avg ${baht(avg[top])}", color = MutedColor, fontSize = 12.sp)
         }
-        Row(Modifier.fillMaxWidth().height(70.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (w in 0 until 7) {
                 val frac = avg[w].toFloat() / peak
                 val local = (grow.value * 1.4f - w * 0.06f).coerceIn(0f, 1f)
-                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Box(
-                        Modifier.fillMaxWidth().fillMaxHeight((0.08f + 0.7f * frac) * local + 0.001f)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (w == top && avg[w] > 0) Lime else Color(0xFF3A3F47))
-                    )
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.fillMaxWidth().fillMaxHeight((0.1f + 0.9f * frac) * local + 0.001f)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (w == top && avg[w] > 0) Lime else Color(0xFF3A3F47))
+                        )
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text(
                         DayOfWeek.of(w + 1).getDisplayName(TextStyle.NARROW, Locale.ENGLISH),

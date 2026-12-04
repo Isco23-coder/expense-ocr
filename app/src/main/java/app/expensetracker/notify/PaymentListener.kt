@@ -5,13 +5,13 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.expensetracker.data.AppDb
 import app.expensetracker.data.Pending
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * Reads notifications from the payment apps only (see [PaymentParser.appName]) and keeps

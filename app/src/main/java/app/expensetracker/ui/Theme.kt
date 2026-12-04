@@ -13,6 +13,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import app.expensetracker.model.Category
 
 val BgColor = Color(0xFF111316)
 val CardColor = Color(0xFF1B1E23)
@@ -26,19 +27,27 @@ val Lime = Color(0xFFC6F36B)
 val Danger = Color(0xFFFF8A7A)
 val Warn = Color(0xFFFFC65C)
 
-enum class Category(val label: String, val color: Color, val icon: ImageVector) {
-    FOOD("Food", Color(0xFFC6F36B), Icons.Rounded.Restaurant),
-    TRANSPORT("Transport", Color(0xFF6FB3FF), Icons.Rounded.DirectionsCar),
-    SHOPPING("Shopping", Color(0xFFFFB26B), Icons.Rounded.ShoppingBag),
-    BILLS("Bills", Color(0xFFFF8AC8), Icons.Rounded.Receipt),
-    HEALTH("Health", Color(0xFF6FE3CF), Icons.Rounded.LocalHospital),
-    FUN("Fun", Color(0xFFB9A2FF), Icons.Rounded.SportsEsports),
-    OTHER("Other", Color(0xFFA3A9B3), Icons.Rounded.MoreHoriz);
-
-    companion object {
-        fun of(key: String): Category = entries.firstOrNull { it.name == key } ?: OTHER
+val Category.color: Color
+    get() = when (this) {
+        Category.FOOD -> Color(0xFFC6F36B)
+        Category.TRANSPORT -> Color(0xFF6FB3FF)
+        Category.SHOPPING -> Color(0xFFFFB26B)
+        Category.BILLS -> Color(0xFFFF8AC8)
+        Category.HEALTH -> Color(0xFF6FE3CF)
+        Category.FUN -> Color(0xFFB9A2FF)
+        Category.OTHER -> Color(0xFFA3A9B3)
     }
-}
+
+val Category.icon: ImageVector
+    get() = when (this) {
+        Category.FOOD -> Icons.Rounded.Restaurant
+        Category.TRANSPORT -> Icons.Rounded.DirectionsCar
+        Category.SHOPPING -> Icons.Rounded.ShoppingBag
+        Category.BILLS -> Icons.Rounded.Receipt
+        Category.HEALTH -> Icons.Rounded.LocalHospital
+        Category.FUN -> Icons.Rounded.SportsEsports
+        Category.OTHER -> Icons.Rounded.MoreHoriz
+    }
 
 @Composable
 fun ExpenseTheme(content: @Composable () -> Unit) {

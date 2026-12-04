@@ -43,7 +43,7 @@
         <!-- Payment notification reading (notify/PaymentListener) is switched off: Google Play
              Protect blocks sideloaded apps that ask for notification access. To bring it back,
              re-add the NotificationListenerService <service> entry and set
-             PAYMENT_NOTIFICATIONS = true in ui/Panels.kt. -->
+             PAYMENT_NOTIFICATIONS to true in app/build.gradle.kts. -->
 
         <provider
             android:name="androidx.core.content.FileProvider"

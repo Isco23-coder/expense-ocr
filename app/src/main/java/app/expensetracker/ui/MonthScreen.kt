@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.expensetracker.data.Expense
+import app.expensetracker.model.Category
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -71,7 +72,7 @@ fun MonthScreen(
     val today = LocalDate.now()
     val isCurrent = month == YearMonth.from(today)
     val daysCounted = if (isCurrent) today.dayOfMonth else length
-    val avg = if (daysCounted > 0) total / daysCounted else 0L
+    val avg = averageBaht(total, daysCounted)
     val slices = remember(items) { slicesOf(items) }
     val byDay = remember(items) { items.groupBy { it.epochDay }.toSortedMap(reverseOrder()).toList() }
 

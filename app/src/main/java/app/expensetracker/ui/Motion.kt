@@ -1,6 +1,7 @@
 package app.expensetracker.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -34,20 +35,32 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import app.expensetracker.model.Category
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * A 0→1 value for an entrance animation. Previews and screenshot tests draw a single frame,
+ * so there it starts at 1 and the content is shown as it ends up.
+ */
+@Composable
+fun rememberEntrance(key: Any?): Animatable<Float, AnimationVector1D> {
+    val still = LocalInspectionMode.current
+    return remember(key) { Animatable(if (still) 1f else 0f) }
+}
 
 /**
  * Rows slide up and fade in one after another. [trigger] restarts the cascade (e.g. the day
  * shown); rows added later on the same screen just appear through animateItem.
  */
 fun Modifier.staggerIn(index: Int, trigger: Any?): Modifier = composed {
-    val anim = remember(trigger) { Animatable(0f) }
+    val anim = rememberEntrance(trigger)
     LaunchedEffect(trigger) {
         delay(40L * index.coerceAtMost(10))
         anim.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))

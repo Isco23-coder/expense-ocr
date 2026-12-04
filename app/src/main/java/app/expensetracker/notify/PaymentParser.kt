@@ -1,7 +1,7 @@
 package app.expensetracker.notify
 
+import app.expensetracker.model.Category
 import app.expensetracker.ocr.ReceiptReader
-import app.expensetracker.ui.Category
 
 /**
  * Turns a bank or wallet notification into a payment, or null when it is not money going

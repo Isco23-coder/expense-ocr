@@ -2,9 +2,9 @@ package app.expensetracker.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,7 +50,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,8 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import app.expensetracker.Prefill
 import app.expensetracker.data.Expense
+import app.expensetracker.importer.Prefill
+import app.expensetracker.model.Category
 import app.expensetracker.ocr.ReceiptReader
 import coil.compose.AsyncImage
 import java.io.File
@@ -101,7 +100,6 @@ fun AddExpenseSheet(
     var category by rememberSaveable { mutableStateOf(prefill?.category ?: scanned?.category ?: Category.FOOD) }
     var date by remember { mutableStateOf(prefill?.date ?: scanned?.date ?: initialDate) }
     var note by rememberSaveable { mutableStateOf(prefill?.note ?: "") }
-    val reading = false
     val found = scanned?.amountSatang != null
     var datePicker by remember { mutableStateOf(false) }
 
@@ -155,15 +153,6 @@ fun AddExpenseSheet(
             if (imagePath != null) {
                 Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)).background(Card2Color)) {
                     AsyncImage(File(imagePath), contentDescription = "Receipt", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    androidx.compose.animation.AnimatedVisibility(reading, enter = fadeIn(), exit = fadeOut()) {
-                        Box(Modifier.fillMaxSize().background(BgColor.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(color = Lime, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Text("Reading receipt…", color = TextColor, fontSize = 14.sp)
-                            }
-                        }
-                    }
                     androidx.compose.animation.AnimatedVisibility(found, enter = fadeIn() + scaleIn(), modifier = Modifier.align(Alignment.TopStart).padding(10.dp)) {
                         Row(
                             Modifier.clip(CircleShape).background(BgColor.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -189,7 +178,7 @@ fun AddExpenseSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            AnimatedVisibility(lookalike != null && !reading, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            AnimatedVisibility(lookalike != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 lookalike?.let { DuplicateWarning(it) }
             }
 

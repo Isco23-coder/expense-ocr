@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("app.cash.paparazzi")
 }
 
 android {
@@ -18,6 +19,9 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // The app looks here for new versions (a public GitHub repo, see updates/latest.json).
         val repo = (project.findProperty("updateRepo") as String?) ?: "Isco23-coder/expense-ocr"
+        // Reading payment notifications needs a NotificationListenerService in the manifest,
+        // and Play Protect blocks sideloaded apps that declare one. Off until the app is on Play.
+        buildConfigField("boolean", "PAYMENT_NOTIFICATIONS", "false")
         buildConfigField("String", "UPDATE_URL", "\"https://raw.githubusercontent.com/$repo/main/updates/latest.json\"")
     }
 

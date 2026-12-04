@@ -54,9 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import app.expensetracker.UpdateState
+import app.expensetracker.BuildConfig
 import app.expensetracker.data.ImageStore
 import app.expensetracker.data.Pending
+import app.expensetracker.update.UpdateState
 import app.expensetracker.update.Updater
 
 /** "Version 1.3 is ready" card: Update → progress → Install. */
@@ -155,9 +156,6 @@ fun PendingBanner(items: List<Pending>, onReview: () -> Unit) {
     }
 }
 
-/** Off because Play Protect blocks sideloaded apps with notification access. */
-private const val PAYMENT_NOTIFICATIONS = false
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
@@ -204,8 +202,8 @@ fun SettingsSheet(
                 }
             }
 
-            // ---- notifications (off: see AndroidManifest.xml) ----
-            if (PAYMENT_NOTIFICATIONS) SettingCard(
+            // ---- notifications (see BuildConfig.PAYMENT_NOTIFICATIONS) ----
+            if (BuildConfig.PAYMENT_NOTIFICATIONS) SettingCard(
                 Icons.Rounded.NotificationsActive, "Payment notifications",
                 "Catches payments from K PLUS, TrueMoney and Krungsri. You confirm each one before it's saved. Other notifications are ignored.",
             ) {

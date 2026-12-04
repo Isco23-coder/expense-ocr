@@ -33,12 +33,12 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -58,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.expensetracker.data.Expense
+import app.expensetracker.model.Category
 import coil.compose.AsyncImage
 import java.io.File
 import kotlin.math.atan2
@@ -120,8 +121,10 @@ fun Donut(
     modifier: Modifier = Modifier,
 ) {
     val total = max(slices.sumOf { it.value }, 1L).toFloat()
-    val sweep = remember { Animatable(0f) }
+    val still = LocalInspectionMode.current
+    val sweep = rememberEntrance(Unit)
     LaunchedEffect(slices) {
+        if (still) return@LaunchedEffect
         sweep.snapTo(0f)
         sweep.animateTo(1f, tween(850, easing = FastOutSlowInEasing))
     }
@@ -179,55 +182,10 @@ fun Donut(
     }
 }
 
-/** One bar per day of the month. Bars grow in a wave; tap one to select it. */
-@Composable
-fun DayBars(
-    values: LongArray,
-    today: Int?,
-    selected: Int?,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val progress = remember { Animatable(0f) }
-    val key = values.toList()
-    LaunchedEffect(key) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
-    }
-    val peak = max(values.maxOrNull() ?: 0L, 1L).toFloat()
-    val select by rememberUpdatedState(onSelect)
-    val count = values.size
-    Canvas(
-        modifier.pointerInput(count) {
-            detectTapGestures { o ->
-                val i = (o.x / (size.width / count.toFloat())).toInt().coerceIn(0, count - 1)
-                select(i)
-            }
-        }
-    ) {
-        val slot = size.width / count
-        val gap = slot * 0.24f
-        val bw = slot - gap
-        val minH = 3.dp.toPx()
-        for (i in 0 until count) {
-            val local = (progress.value * 1.5f - i.toFloat() / count * 0.5f).coerceIn(0f, 1f)
-            val eased = FastOutSlowInEasing.transform(local)
-            val h = max(size.height * (values[i] / peak) * eased, minH)
-            val color = when {
-                i == selected -> TextColor
-                i == today -> Lime
-                selected != null && values[i] > 0 -> Color(0xFF3A3F47)
-                values[i] > 0 -> Color(0xFF4A505A)
-                else -> Color(0xFF24282E)
-            }
-            drawRoundRect(color, Offset(i * slot + gap / 2, size.height - h), Size(bw, h), CornerRadius(bw / 2.4f))
-        }
-    }
-}
-
 @Composable
 fun ProgressLine(fraction: Float, color: Color, modifier: Modifier = Modifier) {
-    val anim = remember { Animatable(0f) }
+    val still = LocalInspectionMode.current
+    val anim = remember { Animatable(if (still) fraction else 0f) }
     LaunchedEffect(fraction) { anim.animateTo(fraction, tween(750, easing = FastOutSlowInEasing)) }
     Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0xFF2A2E35))) {
         Box(Modifier.fillMaxWidth(anim.value.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(color))

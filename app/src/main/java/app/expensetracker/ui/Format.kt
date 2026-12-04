@@ -59,3 +59,7 @@ fun timeOf(millis: Long): String =
 
 fun epochToDate(epochDay: Long): LocalDate = LocalDate.ofEpochDay(epochDay)
 fun epochToMonth(epochDay: Long): YearMonth = YearMonth.from(LocalDate.ofEpochDay(epochDay))
+
+/** An average in satang rounded to whole baht, so it never shows stray satang. */
+fun averageBaht(totalSatang: Long, count: Int): Long =
+    if (count <= 0) 0L else Math.round(totalSatang.toDouble() / count / 100.0) * 100

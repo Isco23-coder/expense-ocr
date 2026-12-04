@@ -40,7 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.expensetracker.StatementItem
+import app.expensetracker.importer.StatementItem
+import app.expensetracker.model.Category
 
 /**
  * The lines read from a transaction-list screenshot. New lines start ticked; lines already
@@ -50,50 +51,56 @@ import app.expensetracker.StatementItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatementSheet(items: List<StatementItem>, onAdd: (List<StatementItem>) -> Unit, onCancel: () -> Unit) {
-    val ticked = remember { mutableStateMapOf<Int, Boolean>().apply { items.forEach { put(it.key, !it.alreadySaved) } } }
-    val cats = remember { mutableStateMapOf<Int, Category>().apply { items.forEach { put(it.key, it.category) } } }
-    val chosen = items.filter { ticked[it.key] == true }.map { it.copy(category = cats.getValue(it.key)) }
-    val already = items.count { it.alreadySaved }
-
     ModalBottomSheet(
         onDismissRequest = onCancel,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = CardColor,
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("${items.size} payments found", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(
-                if (already > 0) "$already already saved on that day — left out. Tap a line to change."
-                else "All new. Tap a line to leave it out, tap the icon to change the category.",
-                color = MutedColor, fontSize = 13.sp,
-            )
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
-                    Line(
-                        item = item,
-                        category = cats.getValue(item.key),
-                        on = ticked[item.key] == true,
-                        onToggle = { ticked[item.key] = ticked[item.key] != true },
-                        onCategory = {
-                            val all = Category.entries
-                            cats[item.key] = all[(all.indexOf(cats.getValue(item.key)) + 1) % all.size]
-                        },
-                        modifier = Modifier.staggerIn(i, items),
-                    )
-                }
-            }
-            Button(
-                onClick = { onAdd(chosen) },
-                enabled = chosen.isNotEmpty(),
-                shape = RoundedCornerShape(27.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = BgColor, disabledContainerColor = Card2Color),
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-            ) {
-                Text(
-                    if (chosen.isEmpty()) "Nothing ticked" else "Add ${chosen.size} · ${baht(chosen.sumOf { it.amountSatang })}",
-                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+        StatementReview(items, onAdd)
+    }
+}
+
+/** The body of [StatementSheet]: the list of lines and the Add button. */
+@Composable
+fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> Unit) {
+    val ticked = remember { mutableStateMapOf<Int, Boolean>().apply { items.forEach { put(it.key, !it.alreadySaved) } } }
+    val cats = remember { mutableStateMapOf<Int, Category>().apply { items.forEach { put(it.key, it.category) } } }
+    val chosen = items.filter { ticked[it.key] == true }.map { it.copy(category = cats.getValue(it.key)) }
+    val already = items.count { it.alreadySaved }
+
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("${items.size} payments found", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(
+            if (already > 0) "$already already saved on that day — left out. Tap a line to change."
+            else "All new. Tap a line to leave it out, tap the icon to change the category.",
+            color = MutedColor, fontSize = 13.sp,
+        )
+        LazyColumn(Modifier.heightIn(max = 460.dp)) {
+            itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
+                Line(
+                    item = item,
+                    category = cats.getValue(item.key),
+                    on = ticked[item.key] == true,
+                    onToggle = { ticked[item.key] = ticked[item.key] != true },
+                    onCategory = {
+                        val all = Category.entries
+                        cats[item.key] = all[(all.indexOf(cats.getValue(item.key)) + 1) % all.size]
+                    },
+                    modifier = Modifier.staggerIn(i, items),
                 )
             }
+        }
+        Button(
+            onClick = { onAdd(chosen) },
+            enabled = chosen.isNotEmpty(),
+            shape = RoundedCornerShape(27.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = BgColor, disabledContainerColor = Card2Color),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) {
+            Text(
+                if (chosen.isEmpty()) "Nothing ticked" else "Add ${chosen.size} · ${baht(chosen.sumOf { it.amountSatang })}",
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }

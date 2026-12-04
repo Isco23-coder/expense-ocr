@@ -16,11 +16,17 @@ import app.expensetracker.data.AppDb
 import app.expensetracker.data.Expense
 import app.expensetracker.data.ImageStore
 import app.expensetracker.data.Pending
-import app.expensetracker.ocr.ReceiptReader
-import app.expensetracker.ocr.StatementParser
-import app.expensetracker.ocr.StatementRow
-import app.expensetracker.ui.Category
+import app.expensetracker.importer.Draft
+import app.expensetracker.importer.PictureImporter
+import app.expensetracker.importer.Prefill
+import app.expensetracker.importer.StatementItem
+import app.expensetracker.importer.StatementMatcher
+import app.expensetracker.model.Category
+import app.expensetracker.update.UpdateState
 import app.expensetracker.update.Updater
+import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,53 +36,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.LocalDate
-import java.time.YearMonth
 
 enum class Tab { DAY, MONTH }
-
-/** Values filled in ahead of time, e.g. from a payment notification. */
-data class Prefill(val amountSatang: Long, val date: LocalDate, val category: Category?, val note: String, val source: String)
-
-/** A new expense being filled in; imagePath is the receipt copied into app storage. */
-data class Draft(
-    val id: Long = System.nanoTime(),
-    val imagePath: String?,
-    val hash: String? = null,
-    val prefill: Prefill? = null,
-    /** What was read from the picture while importing it. */
-    val scanned: ReceiptReader.Result? = null,
-    val pendingId: Long? = null,
-)
-
-/** One line of a transaction-list screenshot, ready to be ticked and added. */
-data class StatementItem(
-    val key: Int,
-    val date: LocalDate,
-    val time: String?,
-    val name: String,
-    val amountSatang: Long,
-    val category: Category,
-    /** An expense with this amount is already saved on this day. */
-    val alreadySaved: Boolean,
-)
-
-sealed interface UpdateState {
-    data object Idle : UpdateState
-    data object Checking : UpdateState
-    data object UpToDate : UpdateState
-    data class Available(val release: Updater.Release) : UpdateState
-    data class Downloading(val release: Updater.Release) : UpdateState
-    data class Ready(val release: Updater.Release, val apk: File) : UpdateState
-    data class Failed(val message: String) : UpdateState
-}
 
 class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AppDb.get(app)
     private val dao = db.dao()
     private val pendingDao = db.pending()
     private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
+    private val importer = PictureImporter(app)
 
     val expenses: StateFlow<List<Expense>> =
         dao.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -164,106 +132,37 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- adding ----------
 
-    /**
-     * Copies pictures in (compressed), reads them, and sorts them:
-     *  - the same picture as one already saved (same original bytes) is dropped;
-     *  - a transaction LIST is split into its lines, each checked against what is already
-     *    saved on that day (see [statement]);
-     *  - a single receipt or slip goes into the review queue with its guesses filled in;
-     *  - anything else (no payment in it) is dropped with a message, nothing is saved.
-     */
+    /** Takes pictures in (see [PictureImporter]) and routes them to the right sheet. */
     fun enqueue(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             importing = true
-            var dupes = 0
-            var failed = 0
-            var unrelated = 0
-            var error: String? = null
-            val added = mutableListOf<Draft>()
-            val rows = mutableListOf<StatementRow>()
-            withContext(Dispatchers.IO) {
-                val seen = HashSet(dao.hashes())
-                queue.mapNotNullTo(seen) { it.hash }
-                for (uri in uris) try {
-                    val img = ImageStore.import(getApplication(), uri)
-                    if (img == null) { failed++; continue }
-                    if (!seen.add(img.hash)) {
-                        File(img.path).delete()
-                        dupes++
-                        continue
-                    }
-                    val scan = ReceiptReader.scan(getApplication(), img.path)
-                    val list = StatementParser.parse(scan.lines)
-                    val single = ReceiptReader.parse(scan.text)
-                    when {
-                        list.isNotEmpty() -> {
-                            // Rows without a date header take the date printed elsewhere, or today.
-                            val fallback = single.date ?: LocalDate.now()
-                            rows += list.map { if (it.date == null) it.copy(date = fallback) else it }
-                            File(img.path).delete()
-                        }
-                        single.looksLikePayment ->
-                            added += Draft(imagePath = ImageStore.keep(img.path), hash = img.hash, scanned = single)
-                        else -> {
-                            File(img.path).delete()
-                            unrelated++
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    // One bad picture must not close the app; say what happened instead.
-                    failed++
-                    error = (e.cause ?: e).toString().take(200)
-                }
-                cleanCameraCache()
+            val batch = withContext(Dispatchers.IO) {
+                val known = HashSet(dao.hashes()).apply { queue.mapNotNullTo(this) { it.hash } }
+                importer.import(uris, known).also { cleanCameraCache() }
             }
-            val (items, incoming) = withContext(Dispatchers.IO) {
-                runCatching { checkRows(rows) }.getOrElse { e -> error = e.toString().take(160); emptyList<StatementItem>() to 0 }
+            val matched = withContext(Dispatchers.IO) {
+                runCatching { StatementMatcher.match(batch.rows) { dao.amountsOn(it) } }
+                    .onFailure { batch.lastError = it.toString().take(200) }
+                    .getOrDefault(StatementMatcher.Result(emptyList(), 0))
             }
             importing = false
-            addToQueue(added)
-            val notes = buildList {
-                if (dupes > 0) add(if (dupes == 1) "1 picture was already added — skipped" else "$dupes pictures were already added — skipped")
-                if (unrelated > 0) add(if (unrelated == 1) "That picture isn't a receipt or payment — not added" else "$unrelated pictures aren't receipts or payments — not added")
-                if (failed > 0) add(if (failed == 1) "1 picture couldn't be opened" else "$failed pictures couldn't be opened")
-                error?.let { add("Error: $it") }
-                if (items.isNotEmpty() && items.none { !it.alreadySaved }) {
-                    add("All ${items.size} payments in the list are already saved" + if (incoming > 0) " ($incoming incoming skipped)" else "")
-                }
-            }
-            if (items.any { !it.alreadySaved }) statement = items
-            if (notes.isNotEmpty()) messages.tryEmit(notes.joinToString(" · "))
+            addToQueue(batch.drafts)
+            if (matched.items.any { !it.alreadySaved }) statement = matched.items
+            importSummary(batch, matched)?.let { messages.tryEmit(it) }
         }
     }
 
-    /**
-     * Drops incoming money and lines repeated across overlapping screenshots, then marks each
-     * line already saved when that day has an expense of the same amount. Two 26 ฿ rides on
-     * one day with one saved: one is marked saved, the other is new.
-     */
-    private suspend fun checkRows(rows: List<StatementRow>): Pair<List<StatementItem>, Int> {
-        val incoming = rows.count { it.incoming }
-        val unique = rows.filter { !it.incoming }.distinctBy { listOf(it.date, it.time, it.amountSatang, it.name) }
-        val savedCount = mutableMapOf<Pair<Long, Long>, Int>()
-        val items = unique.mapIndexed { i, r ->
-            val day = r.date!!.toEpochDay()
-            val key = day to r.amountSatang
-            val left = savedCount.getOrPut(key) { dao.amountsOn(day).count { it == r.amountSatang } }
-            savedCount[key] = left - 1
-            StatementItem(
-                key = i,
-                date = r.date,
-                time = r.time,
-                name = r.name.ifBlank { "Payment" },
-                amountSatang = r.amountSatang,
-                category = r.category ?: Category.OTHER,
-                alreadySaved = left > 0,
-            )
-        }.sortedWith(compareByDescending<StatementItem> { it.date }.thenByDescending { it.time })
-        return items to incoming
-    }
+    private fun importSummary(b: PictureImporter.Batch, m: StatementMatcher.Result): String? = buildList {
+        fun plural(n: Int, one: String, many: String) = if (n == 1) one else many.replace("#", "$n")
+        if (b.duplicates > 0) add(plural(b.duplicates, "1 picture was already added — skipped", "# pictures were already added — skipped"))
+        if (b.unrelated > 0) add(plural(b.unrelated, "That picture isn't a receipt or payment — not added", "# pictures aren't receipts or payments — not added"))
+        if (b.failed > 0) add(plural(b.failed, "1 picture couldn't be opened", "# pictures couldn't be opened"))
+        b.lastError?.let { add("Error: $it") }
+        if (m.items.isNotEmpty() && m.items.all { it.alreadySaved }) {
+            add("All ${m.items.size} payments in the list are already saved" + if (m.incoming > 0) " (${m.incoming} incoming skipped)" else "")
+        }
+    }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
     /** Adds the ticked lines of a transaction list. */
     fun saveStatement(chosen: List<StatementItem>) {
