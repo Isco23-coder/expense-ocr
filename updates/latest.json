@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.3.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.3.2.apk",
-  "sha256": "a54a7e87b9b6f76d9e21160037e6a0dc2808ba525ccadb85ae147bd64e7975c8",
+  "versionCode": 9,
+  "versionName": "1.3.3",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.3.3.apk",
+  "sha256": "f150195d680598c846b2cae25201503f254baca9f4f699ff7edec7a39b4f038e",
   "size": 21707086,
-  "notes": ["Fixes reading transaction-list screenshots (error on Android)"]
+  "notes": ["Pictures are stored about 4× smaller (WebP); old ones are shrunk once"]
 }
