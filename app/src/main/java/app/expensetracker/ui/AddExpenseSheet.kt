@@ -84,6 +84,7 @@ import java.time.ZoneOffset
 fun AddExpenseSheet(
     imagePath: String?,
     prefill: Prefill?,
+    scanned: ReceiptReader.Result?,
     initialDate: LocalDate,
     existing: List<Expense>,
     position: Int,
@@ -93,24 +94,16 @@ fun AddExpenseSheet(
     onSave: (Long, Category, LocalDate, String) -> Unit,
 ) {
     val context = LocalContext.current
-    var amount by rememberSaveable { mutableStateOf(prefill?.let { plainAmount(it.amountSatang) } ?: "") }
-    var category by rememberSaveable { mutableStateOf(prefill?.category ?: Category.FOOD) }
-    var date by remember { mutableStateOf(prefill?.date ?: initialDate) }
-    var note by rememberSaveable { mutableStateOf(prefill?.note ?: "") }
-    var reading by remember { mutableStateOf(imagePath != null) }
-    var found by remember { mutableStateOf(false) }
-    var datePicker by remember { mutableStateOf(false) }
-
-    LaunchedEffect(imagePath) {
-        if (imagePath != null) {
-            val r = ReceiptReader.read(context, imagePath)
-            if (amount.isBlank()) r.amountSatang?.let { amount = plainAmount(it) }
-            r.date?.let { date = it }
-            r.category?.let { category = it }
-            found = r.amountSatang != null
-            reading = false
-        }
+    // The picture was already read while it was imported; its guesses fill the fields.
+    var amount by rememberSaveable {
+        mutableStateOf((prefill?.amountSatang ?: scanned?.amountSatang)?.let { plainAmount(it) } ?: "")
     }
+    var category by rememberSaveable { mutableStateOf(prefill?.category ?: scanned?.category ?: Category.FOOD) }
+    var date by remember { mutableStateOf(prefill?.date ?: scanned?.date ?: initialDate) }
+    var note by rememberSaveable { mutableStateOf(prefill?.note ?: "") }
+    val reading = false
+    val found = scanned?.amountSatang != null
+    var datePicker by remember { mutableStateOf(false) }
 
     val satang = parseSatang(amount)
     // Same amount on the same day is most likely the same expense added twice.

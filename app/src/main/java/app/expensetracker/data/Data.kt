@@ -77,6 +77,12 @@ interface ExpenseDao {
     @Query("SELECT imagePath FROM expenses WHERE imagePath IS NOT NULL")
     suspend fun imagePaths(): List<String>
 
+    @Query("SELECT amountSatang FROM expenses WHERE epochDay = :day")
+    suspend fun amountsOn(day: Long): List<Long>
+
+    @Insert
+    suspend fun insertAll(expenses: List<Expense>)
+
     @Query("UPDATE expenses SET imageHash = :hash WHERE id = :id")
     suspend fun setHash(id: Long, hash: String)
 }

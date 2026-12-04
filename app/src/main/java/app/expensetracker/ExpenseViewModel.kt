@@ -16,6 +16,9 @@ import app.expensetracker.data.AppDb
 import app.expensetracker.data.Expense
 import app.expensetracker.data.ImageStore
 import app.expensetracker.data.Pending
+import app.expensetracker.ocr.ReceiptReader
+import app.expensetracker.ocr.StatementParser
+import app.expensetracker.ocr.StatementRow
 import app.expensetracker.ui.Category
 import app.expensetracker.update.Updater
 import kotlinx.coroutines.CancellationException
@@ -42,7 +45,21 @@ data class Draft(
     val imagePath: String?,
     val hash: String? = null,
     val prefill: Prefill? = null,
+    /** What was read from the picture while importing it. */
+    val scanned: ReceiptReader.Result? = null,
     val pendingId: Long? = null,
+)
+
+/** One line of a transaction-list screenshot, ready to be ticked and added. */
+data class StatementItem(
+    val key: Int,
+    val date: LocalDate,
+    val time: String?,
+    val name: String,
+    val amountSatang: Long,
+    val category: Category,
+    /** An expense with this amount is already saved on this day. */
+    val alreadySaved: Boolean,
 )
 
 sealed interface UpdateState {
@@ -85,6 +102,10 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     val batchPosition: Int get() = batchSize - queue.size + 1
 
     var importing by mutableStateOf(false)
+        private set
+
+    /** Lines read from transaction-list screenshots, waiting to be ticked and added. */
+    var statement by mutableStateOf<List<StatementItem>?>(null)
         private set
 
     /** One-line notices for the snackbar. */
@@ -144,8 +165,12 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- adding ----------
 
     /**
-     * Copies pictures in (compressed) and queues them for review. A picture whose original
-     * bytes match one already saved, or one already in this batch, is dropped as a duplicate.
+     * Copies pictures in (compressed), reads them, and sorts them:
+     *  - the same picture as one already saved (same original bytes) is dropped;
+     *  - a transaction LIST is split into its lines, each checked against what is already
+     *    saved on that day (see [statement]);
+     *  - a single receipt or slip goes into the review queue with its guesses filled in;
+     *  - anything else (no payment in it) is dropped with a message, nothing is saved.
      */
     fun enqueue(uris: List<Uri>) {
         if (uris.isEmpty()) return
@@ -153,7 +178,9 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             importing = true
             var dupes = 0
             var failed = 0
+            var unrelated = 0
             val added = mutableListOf<Draft>()
+            val rows = mutableListOf<StatementRow>()
             withContext(Dispatchers.IO) {
                 val seen = HashSet(dao.hashes())
                 queue.mapNotNullTo(seen) { it.hash }
@@ -163,20 +190,96 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                     if (!seen.add(img.hash)) {
                         File(img.path).delete()
                         dupes++
-                    } else {
-                        added += Draft(imagePath = img.path, hash = img.hash)
+                        continue
+                    }
+                    val scan = ReceiptReader.scan(getApplication(), img.path)
+                    val list = StatementParser.parse(scan.lines)
+                    val single = ReceiptReader.parse(scan.text)
+                    when {
+                        list.isNotEmpty() -> {
+                            // Rows without a date header take the date printed elsewhere, or today.
+                            val fallback = single.date ?: LocalDate.now()
+                            rows += list.map { if (it.date == null) it.copy(date = fallback) else it }
+                            File(img.path).delete()
+                        }
+                        single.looksLikePayment ->
+                            added += Draft(imagePath = img.path, hash = img.hash, scanned = single)
+                        else -> {
+                            File(img.path).delete()
+                            unrelated++
+                        }
                     }
                 }
                 cleanCameraCache()
             }
+            val (items, incoming) = withContext(Dispatchers.IO) { checkRows(rows) }
             importing = false
             addToQueue(added)
             val notes = buildList {
                 if (dupes > 0) add(if (dupes == 1) "1 picture was already added — skipped" else "$dupes pictures were already added — skipped")
+                if (unrelated > 0) add(if (unrelated == 1) "That picture isn't a receipt or payment — not added" else "$unrelated pictures aren't receipts or payments — not added")
                 if (failed > 0) add(if (failed == 1) "1 picture couldn't be opened" else "$failed pictures couldn't be opened")
+                if (rows.isNotEmpty() && items.none { !it.alreadySaved }) {
+                    add("All ${items.size} payments in the list are already saved" + if (incoming > 0) " ($incoming incoming skipped)" else "")
+                }
             }
+            if (items.any { !it.alreadySaved }) statement = items
             if (notes.isNotEmpty()) messages.tryEmit(notes.joinToString(" · "))
         }
+    }
+
+    /**
+     * Drops incoming money and lines repeated across overlapping screenshots, then marks each
+     * line already saved when that day has an expense of the same amount. Two 26 ฿ rides on
+     * one day with one saved: one is marked saved, the other is new.
+     */
+    private suspend fun checkRows(rows: List<StatementRow>): Pair<List<StatementItem>, Int> {
+        val incoming = rows.count { it.incoming }
+        val unique = rows.filter { !it.incoming }.distinctBy { listOf(it.date, it.time, it.amountSatang, it.name) }
+        val savedCount = mutableMapOf<Pair<Long, Long>, Int>()
+        val items = unique.mapIndexed { i, r ->
+            val day = r.date!!.toEpochDay()
+            val key = day to r.amountSatang
+            val left = savedCount.getOrPut(key) { dao.amountsOn(day).count { it == r.amountSatang } }
+            savedCount[key] = left - 1
+            StatementItem(
+                key = i,
+                date = r.date,
+                time = r.time,
+                name = r.name.ifBlank { "Payment" },
+                amountSatang = r.amountSatang,
+                category = r.category ?: Category.OTHER,
+                alreadySaved = left > 0,
+            )
+        }.sortedWith(compareByDescending<StatementItem> { it.date }.thenByDescending { it.time })
+        return items to incoming
+    }
+
+    /** Adds the ticked lines of a transaction list. */
+    fun saveStatement(chosen: List<StatementItem>) {
+        val all = statement ?: return
+        statement = null
+        if (chosen.isEmpty()) return
+        viewModelScope.launch {
+            dao.insertAll(chosen.map {
+                Expense(
+                    amountSatang = it.amountSatang,
+                    category = it.category.name,
+                    epochDay = it.date.toEpochDay(),
+                    note = listOfNotNull(it.name, it.time).joinToString(" · "),
+                )
+            })
+        }
+        saved.tryEmit(chosen.sumOf { it.amountSatang })
+        val skipped = all.count { it.alreadySaved && it !in chosen }
+        messages.tryEmit("Added ${chosen.size}" + if (skipped > 0) " · skipped $skipped already saved" else "")
+        val latest = chosen.maxOf { it.date }
+        selectedDate = latest
+        month = YearMonth.from(latest)
+    }
+
+    fun closeStatement() {
+        statement = null
     }
 
     /** Puts every waiting notification payment into the review queue. */

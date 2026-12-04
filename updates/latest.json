@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "1.2.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.2.2.apk",
-  "sha256": "afd01dab915dcd3ab1f1dd04535a25a844f91674cdac325a979a0940e2954ef9",
-  "size": 21674318,
-  "notes": ["Fixes 'App blocked' by Play Protect: payment-notification reading is removed"]
+  "versionCode": 6,
+  "versionName": "1.3",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.3.apk",
+  "sha256": "936944d0ab3fc70a165a91bb295834aee30e9244add5e1616027eaedab395efa",
+  "size": 21690702,
+  "notes": ["Transaction-list screenshots: every line is read, lines already saved that day are skipped", "Pictures that aren't a receipt or payment are refused, nothing is saved"]
 }

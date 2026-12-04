@@ -20,27 +20,44 @@ import kotlin.coroutines.resume
  */
 object ReceiptReader {
 
-    data class Result(val amountSatang: Long?, val date: LocalDate?, val category: Category?)
+    /**
+     * [looksLikePayment] is false for pictures that are not a receipt or a payment (a photo,
+     * a chat, a random screen): no amount, or a stray number with nothing money-like around it.
+     */
+    data class Result(val amountSatang: Long?, val date: LocalDate?, val category: Category?, val looksLikePayment: Boolean)
 
-    suspend fun read(context: Context, path: String): Result = withContext(Dispatchers.Default) {
-        val text = runCatching {
+    /** Everything the recogniser found: the full text and each line with its position. */
+    data class Scan(val text: String, val lines: List<OcrLine>)
+
+    suspend fun scan(context: Context, path: String): Scan = withContext(Dispatchers.Default) {
+        runCatching {
             val image = InputImage.fromFilePath(context, Uri.fromFile(File(path)))
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             try {
                 suspendCancellableCoroutine { cont ->
                     recognizer.process(image)
-                        .addOnSuccessListener { cont.resume(it.text) }
-                        .addOnFailureListener { cont.resume("") }
+                        .addOnSuccessListener { t ->
+                            val lines = t.textBlocks.flatMap { b -> b.lines }.mapNotNull { l ->
+                                l.boundingBox?.let { r -> OcrLine(l.text, r.left, r.top, r.right, r.bottom) }
+                            }
+                            cont.resume(Scan(t.text, lines))
+                        }
+                        .addOnFailureListener { cont.resume(Scan("", emptyList())) }
                 }
             } finally {
                 recognizer.close()
             }
-        }.getOrDefault("")
-        parse(text)
+        }.getOrDefault(Scan("", emptyList()))
     }
 
-    fun parse(text: String): Result =
-        Result(findAmount(text), findDate(text), findCategory(text))
+    private val moneyCue = Regex("""฿|บาท|\bTHB\b|\bbaht\b""", RegexOption.IGNORE_CASE)
+
+    fun parse(text: String): Result {
+        val amount = findAmount(text)
+        val date = findDate(text)
+        val keyed = text.lines().any { l -> amountKeys.any { l.lowercase().contains(it) } }
+        return Result(amount, date, findCategory(text), amount != null && (keyed || date != null || moneyCue.containsMatchIn(text)))
+    }
 
     // ---- amount ----
 
@@ -87,7 +104,7 @@ object ReceiptReader {
     private val wordDate = Regex("""\b(\d{1,2})\s*([A-Za-z]{3})[a-z]*\.?,?\s*(\d{2,4})\b""")
 
     /** Accepts 2026, 26, Thai Buddhist-era 2569 and 69. */
-    private fun year(raw: String): Int {
+    internal fun year(raw: String): Int {
         var y = raw.toInt()
         if (raw.length <= 2) {
             val nowYY = LocalDate.now().year % 100
@@ -115,7 +132,7 @@ object ReceiptReader {
 
     private val categoryKeys: List<Pair<Category, List<String>>> = listOf(
         Category.TRANSPORT to listOf("grab", "bolt", "bts", "mrt", "taxi", "airport rail", "ptt", "shell", "bangchak", "esso", "caltex", "parking", "rabbit"),
-        Category.FOOD to listOf("restaurant", "cafe", "café", "coffee", "starbucks", "kfc", "mcdonald", "food", "foodpanda", "lineman", "7-eleven", "7-11", "noodle", "bakery", "pizza", "sushi"),
+        Category.FOOD to listOf("restaurant", "cafe", "café", "coffee", "starbucks", "kfc", "mcdonald", "food", "foodpanda", "lineman", "line man", "7-eleven", "7-11", "noodle", "bakery", "pizza", "sushi"),
         Category.SHOPPING to listOf("lotus", "lotus's", "big c", "bigc", "tops", "makro", "shopee", "lazada", "central", "uniqlo", "watsons", "boots", "ikea", "mall"),
         Category.BILLS to listOf("ais", "true", "dtac", "electric", "electricity", "mea", "pea", "water", "internet", "insurance", "bill"),
         Category.HEALTH to listOf("hospital", "clinic", "pharmacy", "dental"),

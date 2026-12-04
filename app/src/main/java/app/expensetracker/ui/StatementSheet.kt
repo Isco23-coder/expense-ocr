@@ -1,0 +1,146 @@
+package app.expensetracker.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.expensetracker.StatementItem
+
+/**
+ * The lines read from a transaction-list screenshot. New lines start ticked; lines already
+ * saved on that day start unticked and say so. Tap a line to tick it, tap its icon to
+ * change the category.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatementSheet(items: List<StatementItem>, onAdd: (List<StatementItem>) -> Unit, onCancel: () -> Unit) {
+    val ticked = remember { mutableStateMapOf<Int, Boolean>().apply { items.forEach { put(it.key, !it.alreadySaved) } } }
+    val cats = remember { mutableStateMapOf<Int, Category>().apply { items.forEach { put(it.key, it.category) } } }
+    val chosen = items.filter { ticked[it.key] == true }.map { it.copy(category = cats.getValue(it.key)) }
+    val already = items.count { it.alreadySaved }
+
+    ModalBottomSheet(
+        onDismissRequest = onCancel,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = CardColor,
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("${items.size} payments found", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (already > 0) "$already already saved on that day — left out. Tap a line to change."
+                else "All new. Tap a line to leave it out, tap the icon to change the category.",
+                color = MutedColor, fontSize = 13.sp,
+            )
+            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
+                    Line(
+                        item = item,
+                        category = cats.getValue(item.key),
+                        on = ticked[item.key] == true,
+                        onToggle = { ticked[item.key] = ticked[item.key] != true },
+                        onCategory = {
+                            val all = Category.entries
+                            cats[item.key] = all[(all.indexOf(cats.getValue(item.key)) + 1) % all.size]
+                        },
+                        modifier = Modifier.staggerIn(i, items),
+                    )
+                }
+            }
+            Button(
+                onClick = { onAdd(chosen) },
+                enabled = chosen.isNotEmpty(),
+                shape = RoundedCornerShape(27.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = BgColor, disabledContainerColor = Card2Color),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+            ) {
+                Text(
+                    if (chosen.isEmpty()) "Nothing ticked" else "Add ${chosen.size} · ${baht(chosen.sumOf { it.amountSatang })}",
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Line(
+    item: StatementItem,
+    category: Category,
+    on: Boolean,
+    onToggle: () -> Unit,
+    onCategory: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val alpha by animateFloatAsState(if (on) 1f else 0.45f, label = "a")
+    val box by animateColorAsState(if (on) Lime else Card2Color, label = "box")
+    val tint by animateColorAsState(category.color, label = "cat")
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).bouncyClick(onClick = onToggle).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(box)
+                .border(1.5.dp, if (on) Lime else DimColor, RoundedCornerShape(7.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (on) Icon(Icons.Rounded.Check, null, tint = BgColor, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            Modifier.size(38.dp).graphicsLayer { this.alpha = alpha }.clip(CircleShape)
+                .background(tint.copy(alpha = 0.18f)).bouncyClick(onClick = onCategory),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(category.icon, category.label, tint = tint, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).graphicsLayer { this.alpha = alpha }) {
+            Text(item.name, color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(item.date.shortLabel(), item.time, category.label).joinToString(" · "),
+                color = MutedColor, fontSize = 12.sp,
+            )
+            if (item.alreadySaved) Text("Already saved", color = Warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(
+            baht(item.amountSatang), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.graphicsLayer { this.alpha = alpha },
+        )
+    }
+}

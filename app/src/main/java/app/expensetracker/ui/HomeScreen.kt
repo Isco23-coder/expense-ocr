@@ -241,11 +241,15 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
         key(id) { SuccessBurst(amount, onDone = { if (burst?.first == id) burst = null }) }
     }
 
-    vm.draft?.let { d ->
+    vm.statement?.let { items ->
+        key(items) { StatementSheet(items, onAdd = vm::saveStatement, onCancel = vm::closeStatement) }
+    }
+    if (vm.statement == null) vm.draft?.let { d ->
         key(d.id) {
             AddExpenseSheet(
                 imagePath = d.imagePath,
                 prefill = d.prefill,
+                scanned = d.scanned,
                 initialDate = if (d.imagePath == null && vm.tab == Tab.DAY) vm.selectedDate else LocalDate.now(),
                 existing = all,
                 position = vm.batchPosition,
