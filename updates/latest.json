@@ -1,8 +1,8 @@
 {
-  "versionCode": 10,
-  "versionName": "1.4",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.4.apk",
-  "sha256": "e33d7b7eb6a7461886171c9929167342dcc31277c06e7f40d1d037fb77a16db0",
-  "size": 21707086,
-  "notes": ["Month view: heat calendar (darker = more spent, tap a day)", "Weekly rhythm: which weekday costs the most"]
+  "versionCode": 11,
+  "versionName": "1.4.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.4.1.apk",
+  "sha256": "3235c74463ea68fb8a60d753c1c2a2cce219e92906d01ff0f9a14cb3275e7eef",
+  "size": 21707090,
+  "notes": ["Averages are shown in whole baht", "Weekly rhythm labels no longer cut off"]
 }
