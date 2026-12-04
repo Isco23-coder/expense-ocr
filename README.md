@@ -97,7 +97,7 @@ flowchart LR
 | What | Where | Notes |
 |---|---|---|
 | Expenses | Room table `expenses` | Money is kept in satang (`Long`), so sums are exact |
-| Receipt pictures | `filesDir/receipts/*.webp` | Read at 1920 px, then kept at 1440 px WebP (about 30 KB for a screenshot). The database stores only the path |
+| Receipt pictures | `filesDir/receipts/*.webp` | Read at 1920 px, then kept at 1200 px WebP, quality 45 (about 15–25 KB for a screenshot). The database stores only the path |
 | Pending payments | Room table `pending` | For notification reading, which is switched off (see below) |
 | Last crash | `filesDir/last-crash.txt` | Shown once on the next launch, with a Copy button |
 

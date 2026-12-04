@@ -18,13 +18,13 @@ import kotlin.math.roundToInt
  * Receipt pictures live in the app's private files folder (filesDir/receipts), not in the
  * database: the database only keeps the file path. A picture is first copied at [MAX_SIDE] px
  * so the text reader sees it sharply, then the copy that is kept is shrunk to [KEEP_SIDE] px
- * WebP: a phone screenshot becomes about 25–40 KB and its text stays readable.
+ * WebP: a phone screenshot becomes about 15–25 KB and its text stays readable.
  */
 object ImageStore {
     private const val MAX_SIDE = 1920
     private const val QUALITY = 82
-    private const val KEEP_SIDE = 1440
-    private const val KEEP_QUALITY = 60
+    private const val KEEP_SIDE = 1200
+    private const val KEEP_QUALITY = 45
 
     data class Imported(val path: String, val hash: String)
 

@@ -99,10 +99,10 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                 e.imagePath?.let { p -> ImageStore.sha256(File(p))?.let { dao.setHash(e.id, it) } }
             }
             // …and only then are big old pictures shrunk, once.
-            if (!prefs.getBoolean("shrunk-webp", false)) {
+            if (!prefs.getBoolean("shrunk-1200", false)) {
                 val saved = ImageStore.shrinkOld(app)
-                prefs.edit().putBoolean("shrunk-webp", true).apply()
-                if (saved > 200_000) messages.tryEmit("Compressed old receipts — freed ${ImageStore.formatSize(saved)}")
+                prefs.edit().putBoolean("shrunk-1200", true).apply()
+                if (saved > 50_000) messages.tryEmit("Compressed old receipts — freed ${ImageStore.formatSize(saved)}")
             }
             ImageStore.removeOrphans(app, dao.imagePaths().toSet())
             refreshStorage()

@@ -1,8 +1,8 @@
 {
-  "versionCode": 11,
-  "versionName": "1.4.1",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.4.1.apk",
-  "sha256": "3235c74463ea68fb8a60d753c1c2a2cce219e92906d01ff0f9a14cb3275e7eef",
+  "versionCode": 12,
+  "versionName": "1.4.2",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.4.2.apk",
+  "sha256": "74a13fdd46a3623e27445a834b456686753d5df79afb464280db41fbae92e84d",
   "size": 21707090,
-  "notes": ["Averages are shown in whole baht", "Weekly rhythm labels no longer cut off"]
+  "notes": ["Receipt pictures are about 30% smaller (1200 px WebP); older pictures are shrunk once"]
 }
