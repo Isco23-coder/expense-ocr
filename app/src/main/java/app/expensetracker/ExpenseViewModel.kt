@@ -215,7 +215,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                 } catch (e: Throwable) {
                     // One bad picture must not close the app; say what happened instead.
                     failed++
-                    error = e.toString().take(160)
+                    error = (e.cause ?: e).toString().take(200)
                 }
                 cleanCameraCache()
             }

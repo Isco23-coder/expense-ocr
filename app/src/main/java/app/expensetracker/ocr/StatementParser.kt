@@ -31,7 +31,7 @@ object StatementParser {
     // "-฿ 25.00", "+฿ 5,000.00", "- 25.00". OCR sometimes reads ฿ as B or as "8 ".
     private val amountRe =
         Regex("""([+\-−–])\s*(?:[฿Bbß]\s*|8\s+)?(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})\s*(?:THB|บาท)?\s*$""")
-    private val timeRe = Regex("""(?<![\d:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d:])""")
+    private val timeRe = Regex("""(?<![\d:])([01]?\d|2[0-3])[.:]([0-5]\d)(?![\d:])""")
     private val months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
     private val wordDateRe = Regex("""(\d{1,2})\s*([A-Za-z]{3,9})\.?,?\s*(\d{4}|\d{2})\b""")
     private val numDateRe = Regex("""\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})\b""")
