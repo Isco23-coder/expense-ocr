@@ -6,3 +6,4 @@ local.properties
 signing/release.jks
 *.apk
 !updates/*.apk
+app/out/
