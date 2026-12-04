@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+signing/release.jks
+*.apk
+!updates/*.apk

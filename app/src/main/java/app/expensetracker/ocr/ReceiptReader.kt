@@ -1,0 +1,131 @@
+package app.expensetracker.ocr
+
+import android.content.Context
+import android.net.Uri
+import app.expensetracker.ui.Category
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import kotlin.coroutines.resume
+
+/**
+ * Reads a receipt photo or a bank-transfer screenshot on the device and guesses
+ * the amount, the date and a category. Every guess is only a suggestion: the
+ * person confirms or corrects it before saving.
+ */
+object ReceiptReader {
+
+    data class Result(val amountSatang: Long?, val date: LocalDate?, val category: Category?)
+
+    suspend fun read(context: Context, path: String): Result = withContext(Dispatchers.Default) {
+        val text = runCatching {
+            val image = InputImage.fromFilePath(context, Uri.fromFile(File(path)))
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            try {
+                suspendCancellableCoroutine { cont ->
+                    recognizer.process(image)
+                        .addOnSuccessListener { cont.resume(it.text) }
+                        .addOnFailureListener { cont.resume("") }
+                }
+            } finally {
+                recognizer.close()
+            }
+        }.getOrDefault("")
+        parse(text)
+    }
+
+    fun parse(text: String): Result =
+        Result(findAmount(text), findDate(text), findCategory(text))
+
+    // ---- amount ----
+
+    private class Cand(val satang: Long, val formatted: Boolean)
+
+    private val amountKeys = listOf(
+        "amount", "total", "thb", "baht", "฿", "บาท", "จำนวน", "ยอด", "grand", "net", "paid", "pay",
+    )
+    private val numRe = Regex("""(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d{1,7})(\.\d{2})?(?![\d,]|\.\d)""")
+
+    private fun numbers(line: String): List<Cand> = numRe.findAll(line).mapNotNull { m ->
+        val before = line.getOrNull(m.range.first - 1)
+        val after = line.getOrNull(m.range.last + 1)
+        // Skip parts of times (12:40) and dates (04/12/2026).
+        if (before == ':' || after == ':' || before == '/' || after == '/') return@mapNotNull null
+        if (after == '-' || (before == '-' && line.getOrNull(m.range.first - 2)?.isDigit() == true)) return@mapNotNull null
+        val whole = m.groupValues[1].replace(",", "").toLongOrNull() ?: return@mapNotNull null
+        val cents = m.groupValues[2].removePrefix(".").toLongOrNull() ?: 0L
+        Cand(whole * 100 + cents, m.groupValues[2].isNotEmpty() || m.groupValues[1].contains(','))
+    }.toList()
+
+    private fun Cand.looksLikeYear() = !formatted && satang % 100 == 0L && (satang / 100) in 1990..2600
+
+    private fun findAmount(text: String): Long? {
+        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val keyed = mutableListOf<Cand>()
+        lines.forEachIndexed { i, line ->
+            val low = line.lowercase()
+            if (amountKeys.any { low.contains(it) }) {
+                keyed += numbers(line)
+                lines.getOrNull(i + 1)?.let { keyed += numbers(it) }
+            }
+        }
+        val all = lines.flatMap { numbers(it) }
+        return (keyed.filter { it.formatted && it.satang > 0 }.maxByOrNull { it.satang }
+            ?: keyed.filter { it.satang in 1..10_000_000L && !it.looksLikeYear() }.maxByOrNull { it.satang }
+            ?: all.filter { it.formatted && it.satang > 0 }.maxByOrNull { it.satang })?.satang
+    }
+
+    // ---- date ----
+
+    private val months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+    private val numDate = Regex("""\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})\b""")
+    private val wordDate = Regex("""\b(\d{1,2})\s*([A-Za-z]{3})[a-z]*\.?,?\s*(\d{2,4})\b""")
+
+    /** Accepts 2026, 26, Thai Buddhist-era 2569 and 69. */
+    private fun year(raw: String): Int {
+        var y = raw.toInt()
+        if (raw.length <= 2) {
+            val nowYY = LocalDate.now().year % 100
+            y = if (y <= nowYY + 1) 2000 + y else 2500 + y - 543
+        }
+        if (y > 2400) y -= 543
+        return y
+    }
+
+    private fun findDate(text: String): LocalDate? {
+        val today = LocalDate.now()
+        val found = buildList {
+            numDate.findAll(text).forEach { m ->
+                runCatching { add(LocalDate.of(year(m.groupValues[3]), m.groupValues[2].toInt(), m.groupValues[1].toInt())) }
+            }
+            wordDate.findAll(text).forEach { m ->
+                val mi = months.indexOf(m.groupValues[2].lowercase())
+                if (mi >= 0) runCatching { add(LocalDate.of(year(m.groupValues[3]), mi + 1, m.groupValues[1].toInt())) }
+            }
+        }
+        return found.firstOrNull { !it.isAfter(today) && it.isAfter(today.minusYears(2)) }
+    }
+
+    // ---- category ----
+
+    private val categoryKeys: List<Pair<Category, List<String>>> = listOf(
+        Category.TRANSPORT to listOf("grab", "bolt", "bts", "mrt", "taxi", "airport rail", "ptt", "shell", "bangchak", "esso", "caltex", "parking", "rabbit"),
+        Category.FOOD to listOf("restaurant", "cafe", "café", "coffee", "starbucks", "kfc", "mcdonald", "food", "foodpanda", "lineman", "7-eleven", "7-11", "noodle", "bakery", "pizza", "sushi"),
+        Category.SHOPPING to listOf("lotus", "lotus's", "big c", "bigc", "tops", "makro", "shopee", "lazada", "central", "uniqlo", "watsons", "boots", "ikea", "mall"),
+        Category.BILLS to listOf("ais", "true", "dtac", "electric", "electricity", "mea", "pea", "water", "internet", "insurance", "bill"),
+        Category.HEALTH to listOf("hospital", "clinic", "pharmacy", "dental"),
+        Category.FUN to listOf("cinema", "major", "netflix", "spotify", "steam", "game", "concert", "ticket"),
+    )
+
+    fun findCategory(text: String): Category? {
+        val low = text.lowercase()
+        return categoryKeys.firstOrNull { (_, keys) ->
+            keys.any { Regex("(?<![a-z])" + Regex.escape(it) + "(?![a-z])").containsMatchIn(low) }
+        }?.first
+    }
+}
