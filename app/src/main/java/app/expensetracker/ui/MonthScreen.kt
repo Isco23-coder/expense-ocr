@@ -129,20 +129,17 @@ fun MonthScreen(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                DayBars(
-                    values = dayTotals,
+                HeatCalendar(
+                    month = month,
+                    dayTotals = dayTotals,
                     today = if (isCurrent) today.dayOfMonth - 1 else null,
                     selected = selectedBar,
                     onSelect = { i ->
                         selectedBar = if (selectedBar == i) null else i
                         lastBar = i
                     },
-                    modifier = Modifier.fillMaxWidth().height(88.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    listOf(1, 8, 15, 22, length).forEach { Text("$it", color = DimColor, fontSize = 10.sp) }
-                }
                 AnimatedVisibility(
                     selectedBar != null,
                     enter = fadeIn() + expandVertically(),
@@ -171,6 +168,13 @@ fun MonthScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
+        }
+
+        if (total > 0) {
+            item(key = "rhythm") {
+                WeeklyRhythm(month, dayTotals, daysCounted)
+                Spacer(Modifier.height(14.dp))
+            }
         }
 
         if (slices.isNotEmpty()) {
