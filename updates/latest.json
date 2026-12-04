@@ -1,8 +1,8 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expenses/main/updates/Expenses-1.2.apk",
-  "sha256": "e57753b0983df125d596334366592499532f6a983f1c56f678beb94c501a65e4",
-  "size": 21690842,
+  "versionCode": 4,
+  "versionName": "1.2.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.2.1.apk",
+  "sha256": "6804975b36aafeb14573ac647fb3b33b3d9f9a114a26c703629e34cd04304d74",
+  "size": 21690838,
   "notes": ["Update the app from inside the app (Settings → App updates)", "Catches K PLUS, TrueMoney and Krungsri payment notifications for you to confirm", "Pictures are compressed — old ones too", "Swipe a row left to delete, plus new animations"]
 }
