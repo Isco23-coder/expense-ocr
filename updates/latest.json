@@ -1,8 +1,8 @@
 {
-  "versionCode": 12,
-  "versionName": "1.4.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/Expenses-1.4.2.apk",
-  "sha256": "74a13fdd46a3623e27445a834b456686753d5df79afb464280db41fbae92e84d",
-  "size": 21707090,
-  "notes": ["Receipt pictures are about 30% smaller (1200 px WebP); older pictures are shrunk once"]
+  "versionCode": 13,
+  "versionName": "1.4.3",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.4.3.apk",
+  "sha256": "1d5aad3974a3c34b55f87a1fc7dd499bd8dd9d3348bc2ad42b54a9dab9b748da",
+  "size": 21708090,
+  "notes": ["New name: SlipSnap", "New round icon"]
 }

@@ -11,7 +11,7 @@ code=$(grep -E 'versionCode = ' app/build.gradle.kts | grep -oE '[0-9]+')
 name=$(grep -E 'versionName = ' app/build.gradle.kts | grep -oE '"[^"]+"' | tr -d '"')
 repo=$(grep -oE '"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"' app/build.gradle.kts | head -1 | tr -d '"')
 rm -f updates/*.apk
-out="updates/Expenses-$name.apk"
+out="updates/SlipSnap-$name.apk"
 cp "$apk" "$out"
 sha=$(sha256sum "$out" | cut -d' ' -f1)
 size=$(stat -c %s "$out")

@@ -22,7 +22,7 @@ object CrashLog {
         override fun uncaughtException(t: Thread, e: Throwable) {
             runCatching {
                 file(app).writeText(
-                    "Expenses ${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}\n" +
+                    "SlipSnap ${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}\n" +
                         "thread ${t.name}\n" + e.stackTraceToString().take(6000)
                 )
             }

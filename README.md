@@ -1,6 +1,6 @@
-# Expenses
+# SlipSnap
 
-An Android expense tracker for everyday spending in Thailand. Amounts are in Thai baht.
+Snap the slip. Done. An Android expense tracker for everyday spending in Thailand. Amounts are in Thai baht.
 
 Expenses come from screenshots and photos: a payment slip, a receipt, or a whole transaction
 list from a wallet app. Text recognition runs on the phone, and nothing leaves the device
@@ -112,7 +112,7 @@ sequenceDiagram
     App->>Repo: GET updates/latest.json
     Repo-->>App: versionCode, apk URL, sha256, notes
     alt newer than installed
-        App->>Repo: GET updates/Expenses-x.y.apk
+        App->>Repo: GET updates/SlipSnap-x.y.apk
         App->>App: verify SHA-256
         App->>App: open the system installer (FileProvider)
     end
