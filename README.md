@@ -37,7 +37,7 @@ except the update check.
 - **Two wallets**
   - Baht and Kyat are separate books: each has its own expenses, totals, heatmap and exports, and nothing is converted.
   - The first launch asks which wallet to start with; a chip above the header switches. The app takes the wallet's colour (lime for Baht, amber for Kyat).
-  - Receipts, transaction lists and payment notifications are read with the current wallet's currency (Baht, or Ks/MMK).
+  - Receipts and transaction lists are read with the current wallet's currency (Baht, or Ks/MMK).
 - **Month view**
   - A heat calendar, where the darker the day, the more was spent.
   - A weekly rhythm card that shows which weekday costs the most.

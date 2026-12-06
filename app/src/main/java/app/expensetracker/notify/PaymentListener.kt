@@ -28,8 +28,7 @@ class PaymentListener : NotificationListenerService() {
         val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
             ?.toString().orEmpty()
         val text = listOf(title, body).filter { it.isNotBlank() }.joinToString("\n")
-        val currency = PaymentParser.currencyOf(app)
-        val payment = PaymentParser.parse(text, currency) ?: return
+        val payment = PaymentParser.parse(text) ?: return
         val day = Instant.ofEpochMilli(sbn.postTime).atZone(ZoneId.systemDefault()).toLocalDate()
         // The same text re-posted within a minute is the same payment.
         val key = "${sbn.packageName}|${text.hashCode()}|${sbn.postTime / 60_000}"
@@ -44,7 +43,6 @@ class PaymentListener : NotificationListenerService() {
                     category = payment.category?.name,
                     text = text.take(300),
                     postedAt = sbn.postTime,
-                    profile = currency.code,
                 )
             )
         }

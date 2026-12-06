@@ -1,6 +1,5 @@
 package app.expensetracker.model
 
-import app.expensetracker.notify.PaymentParser
 import app.expensetracker.ocr.OcrLine
 import app.expensetracker.ocr.ReceiptReader
 import app.expensetracker.ocr.StatementParser
@@ -23,22 +22,6 @@ class WalletTest {
     @Test fun unknownCodeIsBaht() = assertEquals(baht, Currency.of("???"))
     @Test fun widthIgnoresPrefix() = assertEquals(money(12_345_600, baht).length, moneyWidth(12_345_600))
 
-    // ---- notifications ----
-    @Test fun kyatPaymentEnglish() {
-        val p = PaymentParser.parse("KBZPay\nYou paid Ks 4,500 to City Mart", ks)!!
-        assertEquals(450_000L, p.amountSatang)
-    }
-    @Test fun kyatPaymentSuffix() = assertEquals(1_200_000L, PaymentParser.parse("Payment 12,000 MMK to Ooredoo", ks)?.amountSatang)
-    @Test fun burmeseDigits() = assertEquals(350_000L, PaymentParser.parse("ငွေလွှဲ Ks ၃,၅၀၀", ks)?.amountSatang)
-    @Test fun kyatIncomingIgnored() = assertNull(PaymentParser.parse("You received Ks 10,000", ks))
-    @Test fun kyatBalanceIsNotTheAmount() =
-        assertEquals(200_000L, PaymentParser.parse("Paid Ks 2,000. Balance Ks 150,000", ks)?.amountSatang)
-    @Test fun bahtParserIgnoresKyat() = assertNull(PaymentParser.parse("You paid Ks 4,500 to City Mart", baht))
-    @Test fun appsKnowTheirWallet() {
-        assertEquals(ks, PaymentParser.currencyOf(PaymentParser.appName("com.kbzbank.kpay")!!))
-        assertEquals(baht, PaymentParser.currencyOf(PaymentParser.appName("th.co.truemoney.wallet")!!))
-    }
-
     // ---- receipts ----
     @Test fun kyatReceiptTotal() {
         val r = ReceiptReader.parse("City Mart\nMilk 2,500\nRice 12,000\nTotal 14,500 Ks\n05/12/2026", ks)
@@ -48,6 +31,27 @@ class WalletTest {
     @Test fun bigKyatTotalIsNotDropped() =
         assertEquals(15_000_000L, ReceiptReader.parse("Total\n150000 MMK", ks).amountSatang)
     @Test fun thanksIsNotAKyatCue() = assertTrue(!ReceiptReader.parse("thanks 5", ks).looksLikePayment)
+
+    // Text as it appears on KBZPay's own Play Store screenshots (typed in by hand, not the images):
+    // amounts are written "100,000.00 Ks" with the unit after the number and two decimals.
+    @Test fun kbzPayTransferScreen() {
+        val r = ReceiptReader.parse(
+            "Transfer To MAUNG MAUNG\n(******7776)\n100,000.00 Ks\nNotes:Transfer\nOriginal Amount 100000.00 Ks\nPayment Method Balance",
+            ks,
+        )
+        assertEquals(10_000_000L, r.amountSatang)
+        assertTrue(r.looksLikePayment)
+    }
+
+    @Test fun kbzPayAmountFieldOnNextLine() {
+        val r = ReceiptReader.parse("Transfer\nMAUNG MAUNG (******7776)\nAmount (Ks)\n100,000\nAdd Notes(Optional)\nTransfer", ks)
+        assertEquals(10_000_000L, r.amountSatang)
+    }
+
+    @Test fun maskedAccountDigitsAreNotTheAmount() {
+        val r = ReceiptReader.parse("Transfer To MAUNG MAUNG (******7776)\nTotal 3,500.00 Ks", ks)
+        assertEquals(350_000L, r.amountSatang)
+    }
 
     // ---- transaction lists ----
     private fun line(t: String, x: Int, y: Int, w: Int = 300) = OcrLine(t, x, y, x + w, y + 40)
