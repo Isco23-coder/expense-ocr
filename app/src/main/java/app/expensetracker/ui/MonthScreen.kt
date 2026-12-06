@@ -1,5 +1,16 @@
 package app.expensetracker.ui
 
+import android.widget.Toast
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import app.expensetracker.export.ExportKind
+import app.expensetracker.export.exportIntent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -76,6 +87,18 @@ fun MonthScreen(
     val slices = remember(items) { slicesOf(items) }
     val byDay = remember(items) { items.groupBy { it.epochDay }.toSortedMap(reverseOrder()).toList() }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exportOpen by remember { mutableStateOf(false) }
+    val export = { kind: ExportKind ->
+        exportOpen = false
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { exportIntent(context, month, items, kind) } }
+                .onSuccess { context.startActivity(it) }
+                .onFailure { Toast.makeText(context, "Couldn't make the ${kind.ext.uppercase()} file", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
     var selectedBar by remember(month) { mutableStateOf<Int?>(null) }
     var lastBar by remember(month) { mutableIntStateOf(0) }
     var sheetCategory by remember { mutableStateOf<Category?>(null) }
@@ -110,6 +133,15 @@ fun MonthScreen(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month",
                         tint = if (!isCurrent && month < YearMonth.from(today)) TextColor else DimColor,
                     )
+                }
+                Box {
+                    IconButton(onClick = { exportOpen = true }, enabled = items.isNotEmpty()) {
+                        Icon(Icons.Rounded.IosShare, contentDescription = "Share this month", tint = if (items.isNotEmpty()) TextColor else DimColor)
+                    }
+                    DropdownMenu(exportOpen, { exportOpen = false }, containerColor = Card2Color) {
+                        DropdownMenuItem(text = { Text("PDF report", color = TextColor) }, onClick = { export(ExportKind.PDF) })
+                        DropdownMenuItem(text = { Text("Spreadsheet (CSV)", color = TextColor) }, onClick = { export(ExportKind.CSV) })
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))

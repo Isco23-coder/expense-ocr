@@ -35,6 +35,7 @@ except the update check.
   - A heat calendar, where the darker the day, the more was spent.
   - A weekly rhythm card that shows which weekday costs the most.
   - Category totals and a list by day.
+  - A share button that makes the month into a printable PDF report (total, spending by category, every expense) or a CSV spreadsheet, and hands it to the share sheet.
 - **In-app updates**
   - New versions are published to this repository.
   - The app finds them, downloads the APK, checks its SHA-256 and hands it to the installer.
