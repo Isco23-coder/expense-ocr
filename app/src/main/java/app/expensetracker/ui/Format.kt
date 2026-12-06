@@ -4,13 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.expensetracker.model.Currency
+import app.expensetracker.data.Expense
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.DayOfWeek
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -86,3 +89,26 @@ fun changeLabel(percent: Int): String {
 /** An average in satang rounded to whole baht, so it never shows stray satang. */
 fun averageMoney(totalSatang: Long, count: Int): Long =
     if (count <= 0) 0L else Math.round(totalSatang.toDouble() / count / 100.0) * 100
+
+/** What the week (Monday to Sunday) around a day spent, and what the same stretch of the week before spent. */
+class WeekUsage(val total: Long, val before: Long)
+
+/**
+ * A week still running is compared up to today only, so three days are not set against a whole
+ * week. A finished week is compared in full.
+ */
+fun weekUsage(items: List<Expense>, date: LocalDate, today: LocalDate = LocalDate.now()): WeekUsage {
+    val monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val sunday = monday.plusDays(6)
+    val last = if (today in monday..sunday) today else sunday
+    val span = last.toEpochDay() - monday.toEpochDay()
+    val from = monday.toEpochDay()
+    var total = 0L
+    var before = 0L
+    for (e in items) {
+        val d = e.epochDay
+        if (d in from..from + span) total += e.amountSatang
+        else if (d in from - 7..from - 7 + span) before += e.amountSatang
+    }
+    return WeekUsage(total, before)
+}

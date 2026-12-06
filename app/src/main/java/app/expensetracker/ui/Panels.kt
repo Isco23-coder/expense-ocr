@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -166,6 +167,8 @@ fun SettingsSheet(
     onCheckUpdate: () -> Unit,
     onUpdate: () -> Unit,
     onInstall: () -> Unit,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -234,6 +237,17 @@ fun SettingsSheet(
                             )
                         }.padding(vertical = 4.dp),
                     )
+                }
+            }
+
+            // ---- backup ----
+            SettingCard(
+                Icons.Rounded.Backup, "Backup",
+                "One zip with every expense of both wallets and all receipt pictures. Save it to Drive or send it to yourself. Restoring only adds what is missing.",
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Back up", onBackup)
+                    PillButton("Restore", onRestore)
                 }
             }
 

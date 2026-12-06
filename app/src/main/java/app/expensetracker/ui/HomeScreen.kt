@@ -110,6 +110,10 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_BATCH)) { uris ->
         vm.enqueue(uris)
     }
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        settings = false
+        if (uri != null) vm.restore(uri)
+    }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = cameraUri
         if (ok && uri != null) vm.enqueue(listOf(uri))
@@ -276,6 +280,8 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             onCheckUpdate = { vm.checkForUpdate() },
             onUpdate = vm::downloadUpdate,
             onInstall = { (vm.update as? UpdateState.Ready)?.let { install(it.apk) } },
+            onBackup = { settings = false; vm.backup { context.startActivity(it) } },
+            onRestore = { pickBackup.launch(arrayOf("*/*")) },
             onDismiss = { settings = false },
         )
     }

@@ -91,6 +91,8 @@ fun DayScreen(
     val dayTotal = dayItems.sumOf { it.amountSatang }
     val prevTotal = remember(all, epoch) { all.filter { it.epochDay == epoch - 1 }.sumOf { it.amountSatang } }
     val change = changePercent(dayTotal, prevTotal)
+    val week = remember(all, epoch) { weekUsage(all, date) }
+    val weekChange = changePercent(week.total, week.before)
     var filter by remember(epoch) { mutableStateOf<Category?>(null) }
     val shown = if (filter == null) dayItems else dayItems.filter { Category.of(it.category) == filter }
 
@@ -147,6 +149,7 @@ fun DayScreen(
                     Text(numberText(money(monthTotal)), color = TextColor, fontSize = 15.sp, fontFamily = NumFont, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Open month", tint = MutedColor, modifier = Modifier.size(16.dp).align(Alignment.CenterVertically))
                 }
+                WeekLine(week.total, weekChange)
             }
             Spacer(Modifier.height(14.dp))
         }
@@ -304,5 +307,40 @@ private fun ChangeChip(percent: Int, versus: String) {
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
         )
         Text(if (percent >= 100) versus else "vs $versus", color = MutedColor, fontSize = 13.sp)
+    }
+}
+
+/** The week from Monday, with its change against the same days a week earlier under the label. */
+@Composable
+private fun WeekLine(total: Long, change: Int?) {
+    val color = when {
+        change == null -> MutedColor
+        change > 0 -> Warn
+        change < 0 -> Good
+        else -> MutedColor
+    }
+    val spoken = when {
+        change == null -> "This week ${money(total)}"
+        change >= 100 -> "This week ${money(total)}, ${changeLabel(change).dropLast(1)} times last week"
+        change > 0 -> "This week ${money(total)}, up $change percent on last week"
+        change < 0 -> "This week ${money(total)}, down ${abs(change)} percent on last week"
+        else -> "This week ${money(total)}, same as last week"
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp).clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("This week", color = MutedColor, fontSize = 14.sp)
+            if (change != null) {
+                val arrow = if (change > 0) "↑ " else if (change < 0) "↓ " else ""
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("$arrow${changeLabel(change)}", color = color, fontSize = 12.sp, fontFamily = NumFont, fontWeight = FontWeight.SemiBold)
+                    Text("vs last week", color = DimColor, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(numberText(money(total)), color = TextColor, fontSize = 15.sp, fontFamily = NumFont, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }

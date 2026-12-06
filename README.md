@@ -31,6 +31,9 @@ except the update check.
   - Pictures with no payment in them are refused and not stored.
 - **Day view**
   - A week strip, the day's total with its change against the day before (for example "↑ 38% vs yesterday"), a category donut, and a swipe-to-delete list with undo.
+- **Backup and restore** (Settings)
+  - Back up makes one zip with every expense of both wallets and all receipt pictures, and opens the share sheet. Restore reads such a zip and adds only what is missing; nothing is deleted or changed, so restoring twice is safe.
+- **This week** on the Day screen: the week from Monday, against the same days of the week before.
 - **Two wallets**
   - Baht and Kyat are separate books: each has its own expenses, totals, heatmap and exports, and nothing is converted.
   - The first launch asks which wallet to start with; a chip above the header switches. The app takes the wallet's colour (lime for Baht, amber for Kyat).

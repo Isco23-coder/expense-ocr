@@ -16,6 +16,9 @@ import app.expensetracker.data.AppDb
 import app.expensetracker.data.Expense
 import app.expensetracker.data.ImageStore
 import app.expensetracker.data.Pending
+import android.content.Intent
+import app.expensetracker.backup.Backup
+import app.expensetracker.export.shareFile
 import app.expensetracker.importer.Draft
 import app.expensetracker.importer.PictureImporter
 import app.expensetracker.importer.Prefill
@@ -333,6 +336,65 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun cleanCameraCache() {
         File(getApplication<Application>().cacheDir, "camera").listFiles()?.forEach { it.delete() }
+    }
+
+    // ---------- backup ----------
+
+    private var backupBusy = false
+
+    /** Writes the backup zip and hands the share sheet for it to [onReady]. */
+    fun backup(onReady: (Intent) -> Unit) {
+        if (backupBusy) return
+        backupBusy = true
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val dir = File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+                    dir.listFiles()?.forEach { it.delete() }
+                    val file = File(dir, "SlipSnap-backup-${LocalDate.now()}.zip")
+                    val made = Backup.write(file, dao.everything(), profile, Updater.currentVersion)
+                    shareFile(getApplication(), file, "application/zip", "SlipSnap backup", "Save your backup") to made
+                }
+            }.onSuccess { (intent, made) ->
+                onReady(intent)
+                messages.tryEmit(
+                    "Backup of ${made.expenses} expenses and ${made.pictures} pictures" +
+                        if (made.missing > 0) " · ${made.missing} pictures were missing" else ""
+                )
+            }.onFailure { messages.tryEmit("Couldn't make the backup: ${(it.message ?: it.toString()).take(120)}") }
+            backupBusy = false
+        }
+    }
+
+    /** Adds what a backup file has and the app doesn't. Nothing is deleted or changed. */
+    fun restore(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val existing = dao.everything()
+                    val stream = getApplication<Application>().contentResolver.openInputStream(uri)
+                        ?: throw Backup.BackupException("The file couldn't be opened")
+                    stream.use { Backup.read(getApplication(), it, existing) }
+                }
+            }.onSuccess { r ->
+                dao.insertAll(r.toAdd)
+                refreshStorage()
+                val byWallet = Currency.entries.mapNotNull { c ->
+                    r.toAdd.count { it.profile == c.code }.takeIf { it > 0 }?.let { "${c.label} $it" }
+                }
+                messages.tryEmit(
+                    if (r.toAdd.isEmpty()) "Nothing new: all ${r.duplicates} expenses were already here"
+                    else "Restored ${r.toAdd.size} (${byWallet.joinToString(" · ")})" +
+                        (if (r.duplicates > 0) " · ${r.duplicates} already here" else "") +
+                        (if (r.missingPictures > 0) " · ${r.missingPictures} pictures missing" else "")
+                )
+            }.onFailure {
+                messages.tryEmit(
+                    if (it is Backup.BackupException) it.message ?: "Couldn't restore"
+                    else "Couldn't read that file as a backup"
+                )
+            }
+        }
     }
 
     // ---------- notifications ----------

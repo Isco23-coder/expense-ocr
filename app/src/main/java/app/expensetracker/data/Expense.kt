@@ -46,6 +46,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE imagePath IS NOT NULL AND imageHash IS NULL")
     suspend fun missingHashes(): List<Expense>
 
+    @Query("SELECT * FROM expenses ORDER BY id")
+    suspend fun everything(): List<Expense>
+
     @Query("SELECT imageHash FROM expenses WHERE imageHash IS NOT NULL")
     suspend fun hashes(): List<String>
 

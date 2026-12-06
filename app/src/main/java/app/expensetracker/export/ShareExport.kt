@@ -36,12 +36,17 @@ fun exportIntent(context: Context, month: YearMonth, items: List<Expense>, kind:
             }
         }
     }
+    return shareFile(context, file, kind.mime, "SlipSnap $month (${currency.code})", "Share $month")
+}
+
+/** The share sheet for a file in the cache's exports folder. */
+fun shareFile(context: Context, file: File, mime: String, subject: String, title: String): Intent {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = kind.mime
+        type = mime
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "SlipSnap $month (${currency.code})")
+        putExtra(Intent.EXTRA_SUBJECT, subject)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    return Intent.createChooser(send, "Share $month").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }
