@@ -1,8 +1,8 @@
 {
-  "versionCode": 14,
-  "versionName": "1.5.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.5.0.apk",
-  "sha256": "3fa544ee84a344c452429ac8fec96e1440609bb2455282ab1fc677f0cc0bbd29",
+  "versionCode": 15,
+  "versionName": "1.5.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.5.1.apk",
+  "sha256": "a8af366c7a0c975c821c8ec274e4b393110bf7fdb8ca4ed0775cc23894acba03",
   "size": 21728822,
-  "notes": ["New look: calmer, clearer screens", "Today's total shows the change against yesterday", "Amounts in a fixed-width font so they line up", "Swipe a row left to delete it"]
+  "notes": ["A big jump now reads as a multiple, like ↑ 4.7× yesterday"]
 }
