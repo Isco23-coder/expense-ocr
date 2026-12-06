@@ -1,8 +1,8 @@
 {
-  "versionCode": 16,
-  "versionName": "1.6.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.6.0.apk",
-  "sha256": "fb1d869b1fcefc08eb1d904c9b265c39a2433f127b500fca5619cfdbb55ee8ff",
+  "versionCode": 17,
+  "versionName": "1.7.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.7.0.apk",
+  "sha256": "b0df746edf31c800d1b52a714b2639ff1340edb81a8ae6b8f4ef7d7fd0c32818",
   "size": 21761626,
-  "notes": ["Two wallets: Baht and Kyat, each with its own records and colour", "Share a month as a PDF report or a CSV spreadsheet"]
+  "notes": ["Back up everything to one zip and restore it from Settings, pictures included", "This week on the Day screen, compared with the week before", "Kyat receipts read better"]
 }
