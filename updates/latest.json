@@ -1,8 +1,8 @@
 {
-  "versionCode": 13,
-  "versionName": "1.4.3",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.4.3.apk",
-  "sha256": "1d5aad3974a3c34b55f87a1fc7dd499bd8dd9d3348bc2ad42b54a9dab9b748da",
-  "size": 21708090,
-  "notes": ["New name: SlipSnap", "New round icon"]
+  "versionCode": 14,
+  "versionName": "1.5.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.5.0.apk",
+  "sha256": "3fa544ee84a344c452429ac8fec96e1440609bb2455282ab1fc677f0cc0bbd29",
+  "size": 21728822,
+  "notes": ["New look: calmer, clearer screens", "Today's total shows the change against yesterday", "Amounts in a fixed-width font so they line up", "Swipe a row left to delete it"]
 }
