@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +52,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.abs
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -78,6 +89,8 @@ fun DayScreen(
     val spendDays = remember(all) { all.mapTo(HashSet()) { it.epochDay } }
     val slices = remember(dayItems) { slicesOf(dayItems) }
     val dayTotal = dayItems.sumOf { it.amountSatang }
+    val prevTotal = remember(all, epoch) { all.filter { it.epochDay == epoch - 1 }.sumOf { it.amountSatang } }
+    val change = changePercent(dayTotal, prevTotal)
     var filter by remember(epoch) { mutableStateOf<Category?>(null) }
     val shown = if (filter == null) dayItems else dayItems.filter { Category.of(it.category) == filter }
 
@@ -90,30 +103,49 @@ fun DayScreen(
             Spacer(Modifier.height(16.dp))
         }
         item(key = "summary") {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor).padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.fillMaxWidth().clip(TornBottomShape(20.dp, 14.dp, 8.dp)).background(CardColor)
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
             ) {
-                Donut(slices, filter, { filter = it }, Modifier.size(92.dp))
-                Spacer(Modifier.width(18.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val label = when {
-                        filter != null -> "${filter!!.label} · ${date.relativeLabel().lowercase().replaceFirstChar { it.uppercase() }}"
-                        date == LocalDate.now() -> "Spent today"
-                        else -> "Spent on ${date.shortLabel()}"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val label = when {
+                            filter != null -> "${filter!!.label} · ${date.relativeLabel().lowercase().replaceFirstChar { it.uppercase() }}"
+                            date == LocalDate.now() -> "Spent today"
+                            else -> "Spent on ${date.shortLabel()}"
+                        }
+                        AnimatedContent(label, transitionSpec = {
+                            (fadeIn() + slideInVertically { it / 2 }) togetherWith (fadeOut() + slideOutVertically { -it / 2 })
+                        }, label = "label") { Text(it, color = MutedColor, fontSize = 13.sp) }
+                        val amount = if (filter == null) dayTotal else shown.sumOf { it.amountSatang }
+                        AnimatedBaht(
+                            amount,
+                            TextStyle(fontSize = heroSize(amount), fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
+                            color = Lime,
+                        )
+                        if (filter == null && change != null) {
+                            val vs = if (date == LocalDate.now()) "yesterday" else date.minusDays(1).shortLabel()
+                            ChangeChip(change, vs)
+                        }
                     }
-                    AnimatedContent(label, transitionSpec = {
-                        (fadeIn() + slideInVertically { it / 2 }) togetherWith (fadeOut() + slideOutVertically { -it / 2 })
-                    }, label = "label") { Text(it, color = MutedColor, fontSize = 13.sp) }
-                    val amount = if (filter == null) dayTotal else shown.sumOf { it.amountSatang }
-                    AnimatedBaht(amount, TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp))
-                    Row(
-                        Modifier.clip(RoundedCornerShape(8.dp)).bouncyClick(onClick = onOpenMonth).padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${ym.title()} · ${baht(monthTotal)}", color = MutedColor, fontSize = 12.sp)
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Open month", tint = MutedColor, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Donut(slices, filter, { filter = it }, Modifier.size(72.dp))
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp)).bouncyClick(onClick = onOpenMonth),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text("${ym.title()} so far", color = MutedColor, fontSize = 14.sp)
+                    Canvas(Modifier.weight(1f).height(2.dp).padding(horizontal = 8.dp).align(Alignment.Bottom).offset(y = (-8).dp)) {
+                        drawLine(
+                            DimColor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.5.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 5.dp.toPx())),
+                        )
                     }
+                    Text(numberText(baht(monthTotal)), color = TextColor, fontSize = 15.sp, fontFamily = NumFont, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Open month", tint = MutedColor, modifier = Modifier.size(16.dp).align(Alignment.CenterVertically))
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -121,13 +153,20 @@ fun DayScreen(
         if (slices.isNotEmpty()) {
             item(key = "cats") {
                 val total = slices.sumOf { it.value }.coerceAtLeast(1).toFloat()
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(slices, key = { it.category }) { s ->
-                        CategoryCard(
-                            s, s.value / total, filter == s.category,
-                            onClick = { filter = if (filter == s.category) null else s.category },
-                            modifier = Modifier.width(128.dp).animateItem(),
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Large system text: two cards across so names and amounts are not cut off.
+                    val cols = if (LocalDensity.current.fontScale > 1.15f) 2 else 3
+                    slices.chunked(cols).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { s ->
+                                CategoryCard(
+                                    s, s.value / total, filter == s.category,
+                                    onClick = { filter = if (filter == s.category) null else s.category },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -136,6 +175,7 @@ fun DayScreen(
         item(key = "header") {
             Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle("${date.relativeLabel()} · ${shown.size} ${if (shown.size == 1) "item" else "items"}", Modifier.weight(1f))
+                if (filter == null && shown.isNotEmpty()) Text("Swipe left to delete", color = DimColor, fontSize = 12.sp)
                 AnimatedVisibility(filter != null, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
                     val c = filter ?: Category.OTHER
                     Row(
@@ -218,19 +258,50 @@ private fun DayCell(d: LocalDate, selected: Boolean, hasSpend: Boolean, enabled:
         Modifier
             .graphicsLayer { scaleX = lift; scaleY = lift }
             .size(width = 44.dp, height = 66.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .bouncyClick(enabled = enabled, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(d.weekdayShort(), color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(d.weekdayShort(), color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(2.dp))
-        Text(d.dayOfMonth.toString(), color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(d.dayOfMonth.toString(), color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = NumFont)
         Spacer(Modifier.height(4.dp))
         Box(
             Modifier.size(4.dp).clip(CircleShape)
                 .background(if (hasSpend) (if (selected) BgColor else Lime) else androidx.compose.ui.graphics.Color.Transparent)
         )
+    }
+}
+
+/** "↑ 38% vs yesterday": spending more than the day before is amber, less is teal. */
+@Composable
+private fun ChangeChip(percent: Int, versus: String) {
+    val color = when {
+        percent > 0 -> Warn
+        percent < 0 -> Good
+        else -> MutedColor
+    }
+    val arrow = when {
+        percent > 0 -> "↑ "
+        percent < 0 -> "↓ "
+        else -> ""
+    }
+    val spoken = when {
+        percent > 0 -> "Up $percent percent compared with $versus"
+        percent < 0 -> "Down ${abs(percent)} percent compared with $versus"
+        else -> "Same as $versus"
+    }
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "$arrow${abs(percent)}%", color = color, fontSize = 13.sp, fontFamily = NumFont, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+        Text("vs $versus", color = MutedColor, fontSize = 13.sp)
     }
 }

@@ -71,7 +71,7 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
     } ?: return
     Row(
         Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp)).background(Lime.copy(alpha = 0.14f)).shimmer(Lime.copy(alpha = 0.12f))
+            .clip(RoundedCornerShape(20.dp)).background(Lime.copy(alpha = 0.14f)).shimmer(Lime.copy(alpha = 0.12f))
             .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -132,7 +132,7 @@ fun PendingBanner(items: List<Pending>, onReview: () -> Unit) {
     val total = items.sumOf { it.amountSatang }
     Row(
         Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp)).background(CardColor).bouncyClick(onClick = onReview)
+            .clip(RoundedCornerShape(20.dp)).background(CardColor).bouncyClick(onClick = onReview)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -254,11 +254,11 @@ fun SettingsSheet(
 @Composable
 private fun SettingCard(icon: ImageVector, title: String, sub: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card2Color).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card2Color).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(BgColor), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(BgColor), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = Lime, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))

@@ -141,7 +141,7 @@ fun AddExpenseSheet(
 
             if (prefill != null) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card2Color).padding(12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Card2Color).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Lime, modifier = Modifier.size(20.dp))
@@ -151,7 +151,7 @@ fun AddExpenseSheet(
             }
 
             if (imagePath != null) {
-                Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(18.dp)).background(Card2Color)) {
+                Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(20.dp)).background(Card2Color)) {
                     AsyncImage(File(imagePath), contentDescription = "Receipt", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     androidx.compose.animation.AnimatedVisibility(found, enter = fadeIn() + scaleIn(), modifier = Modifier.align(Alignment.TopStart).padding(10.dp)) {
                         Row(
@@ -183,7 +183,7 @@ fun AddExpenseSheet(
             }
 
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card2Color)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Card2Color)
                     .bouncyClick { datePicker = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -242,8 +242,8 @@ fun AddExpenseSheet(
 private fun DuplicateWarning(e: Expense) {
     val cat = Category.of(e.category)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Warn.copy(alpha = 0.12f))
-            .border(1.dp, Warn.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Warn.copy(alpha = 0.12f))
+            .border(1.dp, Warn.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Thumb(e, size = 40)
@@ -268,7 +268,7 @@ private fun CategoryChip(c: Category, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) c.color.copy(alpha = 0.18f) else Card2Color, label = "chipBg")
     val border by animateColorAsState(if (selected) c.color else Color.Transparent, label = "chipBorder")
     Row(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(bg).border(1.5.dp, border, RoundedCornerShape(18.dp))
+        Modifier.clip(RoundedCornerShape(20.dp)).background(bg).border(1.5.dp, border, RoundedCornerShape(20.dp))
             .bouncyClick(onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -308,13 +308,13 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
     val cat = Category.of(e.category)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardColor).padding(16.dp),
+            Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardColor).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (e.imagePath != null) {
                 AsyncImage(
                     File(e.imagePath), contentDescription = "Receipt", contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(16.dp)).background(BgColor),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(12.dp)).background(BgColor),
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -335,7 +335,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = onDelete,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Danger),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) {
@@ -345,7 +345,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                 }
                 Button(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = BgColor),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Close", fontWeight = FontWeight.SemiBold) }

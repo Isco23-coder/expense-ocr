@@ -13,28 +13,41 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import app.expensetracker.R
 import app.expensetracker.model.Category
 
-val BgColor = Color(0xFF111316)
-val CardColor = Color(0xFF1B1E23)
-val Card2Color = Color(0xFF23272D)
-val ToggleColor = Color(0xFF1D2025)
-val LineColor = Color(0xFF262A30)
+val BgColor = Color(0xFF0E1013)
+val CardColor = Color(0xFF171A1E)
+val Card2Color = Color(0xFF20242A)
+val ToggleColor = Color(0xFF171A1E)
+val LineColor = Color(0xFF22262C)
 val TextColor = Color(0xFFF2F3F5)
 val MutedColor = Color(0xFFA3A9B3)
-val DimColor = Color(0xFF6B717B)
+val DimColor = Color(0xFF8A909A)
 val Lime = Color(0xFFC6F36B)
 val Danger = Color(0xFFFF8A7A)
 val Warn = Color(0xFFFFC65C)
+val Good = Color(0xFF6FD6C4)
+
+/** Digits and ฿ amounts: fixed-width figures so columns of money line up. */
+val NumFont = FontFamily(
+    Font(R.font.geist_mono_medium, FontWeight.Normal),
+    Font(R.font.geist_mono_medium, FontWeight.Medium),
+    Font(R.font.geist_mono_semibold, FontWeight.SemiBold),
+    Font(R.font.geist_mono_semibold, FontWeight.Bold),
+)
 
 val Category.color: Color
     get() = when (this) {
-        Category.FOOD -> Color(0xFFC6F36B)
-        Category.TRANSPORT -> Color(0xFF6FB3FF)
-        Category.SHOPPING -> Color(0xFFFFB26B)
-        Category.BILLS -> Color(0xFFFF8AC8)
-        Category.HEALTH -> Color(0xFF6FE3CF)
-        Category.FUN -> Color(0xFFB9A2FF)
+        Category.FOOD -> Color(0xFFE9C46A)
+        Category.TRANSPORT -> Color(0xFF7DB4FF)
+        Category.SHOPPING -> Color(0xFFF08F6B)
+        Category.BILLS -> Color(0xFFEC8DB8)
+        Category.HEALTH -> Color(0xFF6FD6C4)
+        Category.FUN -> Color(0xFFB7A4FF)
         Category.OTHER -> Color(0xFFA3A9B3)
     }
 

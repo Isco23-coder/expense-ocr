@@ -86,7 +86,7 @@ fun MonthScreen(
     ) {
         item(key = "selector") {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor).padding(4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardColor).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { onShift(-1) }) {
@@ -117,16 +117,20 @@ fun MonthScreen(
 
         item(key = "total") {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardColor).padding(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Total this month", color = MutedColor, fontSize = 13.sp)
-                        AnimatedBaht(total, TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp))
+                        AnimatedBaht(
+                            total,
+                            TextStyle(fontSize = heroSize(total, 40), fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
+                            color = Lime,
+                        )
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Daily avg", color = MutedColor, fontSize = 12.sp)
-                        AnimatedBaht(avg, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                        AnimatedBaht(avg, TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -148,7 +152,7 @@ fun MonthScreen(
                 ) {
                     val d = month.atDay(lastBar + 1)
                     Row(
-                        Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             .background(Card2Color).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -217,7 +221,7 @@ fun MonthScreen(
         ) {
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                         Icon(c.icon, contentDescription = null, tint = c.color, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(12.dp))

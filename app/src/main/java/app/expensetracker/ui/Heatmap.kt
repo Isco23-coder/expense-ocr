@@ -41,10 +41,10 @@ import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
 private val HeatColors = listOf(
-    Color(0xFF262A30),
-    Lime.copy(alpha = 0.22f),
-    Lime.copy(alpha = 0.45f),
-    Lime.copy(alpha = 0.70f),
+    Color(0xFF20242A),
+    Color(0xFF34411F),
+    Color(0xFF55712A),
+    Color(0xFF8DB443),
     Lime,
 )
 
@@ -153,9 +153,9 @@ private fun HeatCell(
     )
     val ringWidth by animateDpAsState(if (isSelected) 2.dp else 1.5.dp, label = "rw")
     val fg = if (lvl >= 3) BgColor else TextColor
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
-        modifier.height(42.dp)
+        modifier.height(44.dp)
             .graphicsLayer {
                 val p = pop.value
                 alpha = p.coerceIn(0f, 1f) * if (future) 0.35f else 1f
@@ -169,7 +169,7 @@ private fun HeatCell(
     ) {
         Text("$day", color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 11.sp)
         Text(
-            shortBaht(value), color = fg.copy(alpha = 0.8f), fontSize = 9.sp, lineHeight = 9.sp,
+            shortBaht(value), color = fg.copy(alpha = 0.8f), fontSize = 10.sp, lineHeight = 10.sp, fontFamily = NumFont,
             textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -198,7 +198,7 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
     val topName = DayOfWeek.of(top + 1).getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardColor).padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardColor).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -214,7 +214,7 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
                         Box(
                             Modifier.fillMaxWidth().fillMaxHeight((0.1f + 0.9f * frac) * local + 0.001f)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(if (w == top && avg[w] > 0) Lime else Color(0xFF3A3F47))
+                                .background(if (w == top && avg[w] > 0) Lime else Color(0xFF2E333A))
                         )
                     }
                     Spacer(Modifier.height(4.dp))

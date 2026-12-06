@@ -118,7 +118,7 @@ private fun Line(
     val box by animateColorAsState(if (on) Lime else Card2Color, label = "box")
     val tint by animateColorAsState(category.color, label = "cat")
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).bouncyClick(onClick = onToggle).padding(vertical = 8.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).bouncyClick(onClick = onToggle).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

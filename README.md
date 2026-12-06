@@ -30,7 +30,7 @@ except the update check.
   - Another expense with the same amount on the same day shows a warning.
   - Pictures with no payment in them are refused and not stored.
 - **Day view**
-  - A week strip, a category donut, and a swipe-to-delete list with undo.
+  - A week strip, the day's total with its change against the day before (for example "↑ 38% vs yesterday"), a category donut, and a swipe-to-delete list with undo.
 - **Month view**
   - A heat calendar, where the darker the day, the more was spent.
   - A weekly rhythm card that shows which weekday costs the most.
@@ -206,3 +206,7 @@ A release build needs the signing key: run `scripts/unlock-key.sh` once.
 - Coil
 - Paparazzi for screenshots
 - Minimum Android 8.0 (API 26), target API 35
+
+## Fonts
+
+Amounts use [Geist Mono](https://github.com/vercel/geist-font) (SIL Open Font License 1.1), cut down to digits and currency signs (about 3 KB per weight) in `app/src/main/res/font`.

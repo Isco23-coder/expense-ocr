@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,6 +75,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -139,7 +143,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     }
 
     Box(Modifier.fillMaxSize().background(BgColor)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().statusBarsPadding()) {
             Header(
                 tab = vm.tab,
                 title = if (vm.tab == Tab.DAY) YearMonth.from(vm.selectedDate).title() else vm.month.title(),
@@ -208,7 +212,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
                 .background(Brush.verticalGradient(listOf(Color.Transparent, BgColor.copy(alpha = 0.92f), BgColor)))
         )
         Column(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).navigationBarsPadding().padding(bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SnackbarHost(snackbar) { data ->
@@ -217,7 +221,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
                     containerColor = Card2Color,
                     contentColor = TextColor,
                     actionColor = Lime,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -280,12 +284,15 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
 
 @Composable
 internal fun Header(tab: Tab, title: String, onTitleClick: () -> Unit, onTab: (Tab) -> Unit, onSettings: () -> Unit) {
+    // The big title and the switch must share one line, so they grow with system text only a little.
+    val base = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = minOf(base.fontScale, 1.1f))) {
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).bouncyClick(onClick = onTitleClick)) {
-            Text(LocalDate.now().longLabel(), color = MutedColor, fontSize = 12.sp)
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).bouncyClick(onClick = onTitleClick)) {
+            Text(LocalDate.now().longLabel(), color = MutedColor, fontSize = 13.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AnimatedContent(
                     title,
@@ -294,14 +301,15 @@ internal fun Header(tab: Tab, title: String, onTitleClick: () -> Unit, onTab: (T
                     },
                     label = "title",
                 ) {
-                    Text(it, color = TextColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(it, color = TextColor, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, maxLines = 1, softWrap = false)
                 }
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Pick a date", tint = MutedColor)
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Pick a date", tint = MutedColor, modifier = Modifier.size(20.dp))
             }
         }
         SettingsButton(onSettings)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         TabToggle(tab, onTab)
+    }
     }
 }
 
@@ -311,7 +319,7 @@ private fun SettingsButton(onClick: () -> Unit) {
     var turns by remember { mutableIntStateOf(0) }
     val angle by animateFloatAsState(turns * 120f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow), label = "gear")
     Box(
-        Modifier.size(46.dp).clip(CircleShape).background(ToggleColor)
+        Modifier.size(44.dp).clip(CircleShape).background(ToggleColor)
             .bouncyClick { turns++; onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -325,24 +333,24 @@ private fun SettingsButton(onClick: () -> Unit) {
 /** Day / Month switch with a lime pill that springs between the two. */
 @Composable
 private fun TabToggle(tab: Tab, onTab: (Tab) -> Unit) {
-    val w = 72.dp
+    val w = 60.dp
     val x by animateDpAsState(
         if (tab == Tab.DAY) 0.dp else w,
         spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
         label = "indicator",
     )
-    Box(Modifier.clip(RoundedCornerShape(22.dp)).background(ToggleColor).padding(4.dp)) {
-        Box(Modifier.offset(x = x).size(w, 38.dp).clip(RoundedCornerShape(19.dp)).background(Lime))
+    Box(Modifier.clip(CircleShape).background(ToggleColor).padding(4.dp)) {
+        Box(Modifier.offset(x = x).size(w, 38.dp).clip(CircleShape).background(TextColor))
         Row {
             Tab.entries.forEach { t ->
                 val color by animateColorAsState(if (t == tab) BgColor else MutedColor, label = "tabText")
                 Box(
-                    Modifier.size(w, 38.dp).clip(RoundedCornerShape(19.dp)).bouncyClick { onTab(t) },
+                    Modifier.size(w, 38.dp).clip(CircleShape).bouncyClick { onTab(t) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         if (t == Tab.DAY) "Day" else "Month",
-                        color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }

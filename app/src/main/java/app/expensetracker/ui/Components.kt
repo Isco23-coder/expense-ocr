@@ -50,7 +50,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -58,7 +66,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +86,46 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 data class Slice(val category: Category, val value: Long)
+
+/** A fixed-width comma leaves a hole in a number, so pull what follows it back in. */
+fun numberText(text: String): AnnotatedString = buildAnnotatedString {
+    text.forEach { ch ->
+        if (ch == ',' || ch == '.') withStyle(SpanStyle(letterSpacing = (-0.32).em)) { append(ch) } else append(ch)
+    }
+}
+
+/** Big-number size that steps down so long totals still fit on one line. */
+fun heroSize(satang: Long, max: Int = 44): TextUnit {
+    val n = baht(satang).length
+    val base = max.toFloat()
+    return (if (n <= 7) base else if (n <= 9) base * 0.82f else base * 0.64f).sp
+}
+
+/** Rounded top, zigzag "torn receipt" bottom. [depth] is the height of the teeth. */
+class TornBottomShape(private val radius: Dp, private val tooth: Dp, private val depth: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val r = with(density) { radius.toPx() }
+        val d = with(density) { depth.toPx() }
+        val body = size.height - d
+        val n = max(1, Math.round(size.width / with(density) { tooth.toPx() }))
+        val step = size.width / n
+        val path = Path().apply {
+            moveTo(0f, r)
+            arcTo(Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
+            lineTo(size.width - r, 0f)
+            arcTo(Rect(size.width - 2 * r, 0f, size.width, 2 * r), 270f, 90f, false)
+            lineTo(size.width, body)
+            var x = size.width
+            repeat(n) {
+                lineTo(x - step / 2, size.height)
+                lineTo(x - step, body)
+                x -= step
+            }
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
 
 fun slicesOf(items: List<Expense>): List<Slice> =
     items.groupBy { Category.of(it.category) }
@@ -109,7 +162,7 @@ fun AnimatedBaht(satang: Long, style: TextStyle, modifier: Modifier = Modifier, 
         }
     }
     val shown = from + ((to - from) * progress.value).toLong()
-    Text(baht(shown), style = style, color = color, modifier = modifier, maxLines = 1)
+    Text(numberText(baht(shown)), style = style.copy(fontFamily = NumFont), color = color, modifier = modifier, maxLines = 1)
 }
 
 /** Category donut. Tap a slice to pick that category, tap the middle to clear. */
@@ -187,7 +240,7 @@ fun ProgressLine(fraction: Float, color: Color, modifier: Modifier = Modifier) {
     val still = LocalInspectionMode.current
     val anim = remember { Animatable(if (still) fraction else 0f) }
     LaunchedEffect(fraction) { anim.animateTo(fraction, tween(750, easing = FastOutSlowInEasing)) }
-    Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0xFF2A2E35))) {
+    Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Card2Color)) {
         Box(Modifier.fillMaxWidth(anim.value.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(color))
     }
 }
@@ -244,7 +297,7 @@ fun ExpenseRow(
                 val armed = swipe.targetValue == SwipeToDismissBoxValue.EndToStart
                 val iconScale by animateFloatAsState(if (armed) 1.25f else 0.8f + p * 0.4f, spring(dampingRatio = 0.4f), label = "bin")
                 Box(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                         .background(Danger.copy(alpha = (0.15f + p * 0.6f).coerceAtMost(0.75f)))
                         .padding(end = 22.dp),
                     contentAlignment = Alignment.CenterEnd,
@@ -257,24 +310,24 @@ fun ExpenseRow(
             },
         ) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgColor).clickable(onClick = onClick)
-                    .padding(vertical = 9.dp),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(BgColor)
+                    .clickable(onClick = onClick),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Thumb(e)
+                Thumb(e, 40)
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        e.note.ifBlank { cat.label }, color = TextColor, fontSize = 15.sp,
+                        e.note.ifBlank { cat.label }, color = TextColor, fontSize = 16.sp,
                         fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     val sub = if (showDate) epochToDate(e.epochDay).shortLabel() else timeOf(e.createdAt)
-                    Text("${cat.label} · $sub", color = MutedColor, fontSize = 12.sp, maxLines = 1)
+                    Text("${cat.label} · $sub", color = MutedColor, fontSize = 13.sp, maxLines = 1)
                 }
-                Text(baht(e.amountSatang), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete expense", tint = Danger)
-                }
+                Text(
+                    numberText(baht(e.amountSatang)), color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                    fontFamily = NumFont, maxLines = 1, softWrap = false,
+                )
             }
         }
         HorizontalDivider(color = LineColor, thickness = 1.dp)
@@ -317,20 +370,22 @@ fun CategoryCard(
     Column(
         modifier
             .bouncyClick(onClick = onClick)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(bg)
-            .border(1.5.dp, border, RoundedCornerShape(16.dp))
+            .border(1.5.dp, border, RoundedCornerShape(12.dp))
             .heightIn(min = 44.dp)
-            .padding(12.dp),
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(slice.category.color))
-            Spacer(Modifier.width(6.dp))
             Text(slice.category.label, color = MutedColor, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
-            Text("${(share * 100).toInt()}%", color = MutedColor, fontSize = 12.sp)
+            Text("${(share * 100).toInt()}%", color = MutedColor, fontSize = 12.sp, fontFamily = NumFont)
         }
-        Text(baht(slice.value), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        val digits = baht(slice.value).length
+        Text(
+            numberText(baht(slice.value)), color = TextColor, fontSize = if (digits <= 7) 16.sp else if (digits <= 9) 14.sp else 12.sp,
+            fontWeight = FontWeight.Medium, fontFamily = NumFont, maxLines = 1, softWrap = false,
+        )
         ProgressLine(share, slice.category.color)
     }
 }
