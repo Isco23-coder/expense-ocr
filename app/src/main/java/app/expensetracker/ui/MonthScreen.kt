@@ -11,6 +11,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,6 +76,14 @@ fun MonthScreen(
     val daysCounted = if (isCurrent) today.dayOfMonth else length
     val avg = averageBaht(total, daysCounted)
     val slices = remember(items) { slicesOf(items) }
+    // Last month, and for the running month only up to the same day, so it is a fair comparison.
+    val prevItems = remember(all, month) {
+        val pm = month.minusMonths(1)
+        val upTo = if (isCurrent) today.dayOfMonth else 31
+        all.filter { epochToMonth(it.epochDay) == pm && epochToDate(it.epochDay).dayOfMonth <= upTo }
+    }
+    val prevByCat = remember(prevItems) { prevItems.groupBy { Category.of(it.category) }.mapValues { (_, l) -> l.sumOf { it.amountSatang } } }
+    val monthChange = changePercent(total, prevItems.sumOf { it.amountSatang })
     val byDay = remember(items) { items.groupBy { it.epochDay }.toSortedMap(reverseOrder()).toList() }
 
     var selectedBar by remember(month) { mutableStateOf<Int?>(null) }
@@ -127,6 +137,7 @@ fun MonthScreen(
                             TextStyle(fontSize = heroSize(total, 40), fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
                             color = Lime,
                         )
+                        if (monthChange != null) ChangeChip(monthChange, if (isCurrent) "last month so far" else month.minusMonths(1).fullTitle())
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Daily avg", color = MutedColor, fontSize = 12.sp)
@@ -159,6 +170,8 @@ fun MonthScreen(
                         Column(Modifier.weight(1f)) {
                             Text(d.fullLabel(), color = MutedColor, fontSize = 12.sp)
                             AnimatedBaht(dayTotals[lastBar], TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+                            val before = if (lastBar > 0) dayTotals[lastBar - 1] else all.filter { it.epochDay == d.toEpochDay() - 1 }.sumOf { it.amountSatang }
+                            changePercent(dayTotals[lastBar], before)?.let { ChangeChip(it, d.minusDays(1).shortLabel()) }
                         }
                         Row(
                             Modifier.clip(RoundedCornerShape(12.dp)).background(Lime)
@@ -187,9 +200,12 @@ fun MonthScreen(
                 val sum = total.coerceAtLeast(1).toFloat()
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     slices.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach { s ->
-                                CategoryCard(s, s.value / sum, sheetCategory == s.category, { sheetCategory = s.category }, Modifier.weight(1f))
+                                CategoryCard(
+                                    s, s.value / sum, sheetCategory == s.category, { sheetCategory = s.category }, Modifier.weight(1f).fillMaxHeight(),
+                                    change = changePercent(s.value, prevByCat[s.category] ?: 0L),
+                                )
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }

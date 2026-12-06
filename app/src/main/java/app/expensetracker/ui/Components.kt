@@ -1,5 +1,9 @@
 package app.expensetracker.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.abs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -364,6 +368,7 @@ fun CategoryCard(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    change: Int? = null,
 ) {
     val border by animateColorAsState(if (selected) slice.category.color else Color.Transparent, label = "border")
     val bg by animateColorAsState(if (selected) slice.category.color.copy(alpha = 0.12f) else CardColor, label = "bg")
@@ -386,6 +391,45 @@ fun CategoryCard(
             numberText(baht(slice.value)), color = TextColor, fontSize = if (digits <= 7) 16.sp else if (digits <= 9) 14.sp else 12.sp,
             fontWeight = FontWeight.Medium, fontFamily = NumFont, maxLines = 1, softWrap = false,
         )
+        if (change != null) {
+            Text(
+                "${if (change > 0) "↑ " else if (change < 0) "↓ " else ""}${changeLabel(change)}",
+                color = if (change > 0) Warn else if (change < 0) Good else MutedColor,
+                fontSize = 11.sp, fontFamily = NumFont, fontWeight = FontWeight.Medium, maxLines = 1,
+            )
+        }
         ProgressLine(share, slice.category.color)
+    }
+}
+
+/** "↑ 38% vs yesterday", or "↑ 4.7× yesterday" once it has doubled: spending more than the day before is amber, less is teal. */
+@Composable
+fun ChangeChip(percent: Int, versus: String) {
+    val color = when {
+        percent > 0 -> Warn
+        percent < 0 -> Good
+        else -> MutedColor
+    }
+    val arrow = when {
+        percent > 0 -> "↑ "
+        percent < 0 -> "↓ "
+        else -> ""
+    }
+    val spoken = when {
+        percent >= 100 -> "${changeLabel(percent).dropLast(1)} times $versus"
+        percent > 0 -> "Up $percent percent compared with $versus"
+        percent < 0 -> "Down ${abs(percent)} percent compared with $versus"
+        else -> "Same as $versus"
+    }
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "$arrow${changeLabel(percent)}", color = color, fontSize = 13.sp, fontFamily = NumFont, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+        Text(if (percent >= 100) versus else "vs $versus", color = MutedColor, fontSize = 13.sp)
     }
 }
