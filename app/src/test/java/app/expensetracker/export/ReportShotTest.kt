@@ -35,7 +35,7 @@ class ReportShotTest {
     }
 
     @Test fun report() {
-        val r = MonthReport(month, sample(70), LocalDate.of(2026, 12, 31))
+        val r = MonthReport(month, sample(70), madeOn = LocalDate.of(2026, 12, 31))
         repeat(r.pageCount) { page(r, it) }
     }
 }

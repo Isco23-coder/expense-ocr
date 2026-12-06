@@ -110,8 +110,8 @@ fun AddExpenseSheet(
     }
     val batch = total > 1
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Lime, unfocusedBorderColor = LineColor,
-        focusedLabelColor = Lime, cursorColor = Lime,
+        focusedBorderColor = Accent, unfocusedBorderColor = LineColor,
+        focusedLabelColor = Accent, cursorColor = Accent,
         focusedTextColor = TextColor, unfocusedTextColor = TextColor,
     )
 
@@ -130,13 +130,13 @@ fun AddExpenseSheet(
                     Text(
                         "$position / $total",
                         color = BgColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(CircleShape).background(Lime).padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.clip(CircleShape).background(Accent).padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                     TextButton(onClick = onSkip) { Text("Skip", color = MutedColor) }
                 }
             }
             if (batch) {
-                ProgressLine((position - 1f) / total, Lime, Modifier.fillMaxWidth())
+                ProgressLine((position - 1f) / total, Accent, Modifier.fillMaxWidth())
             }
 
             if (prefill != null) {
@@ -144,7 +144,7 @@ fun AddExpenseSheet(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Card2Color).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Lime, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Text("From a ${prefill.source} notification — check and save", color = TextColor, fontSize = 13.sp)
                 }
@@ -158,7 +158,7 @@ fun AddExpenseSheet(
                             Modifier.clip(CircleShape).background(BgColor.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Lime, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Amount found — check it", color = TextColor, fontSize = 12.sp)
                         }
@@ -170,7 +170,7 @@ fun AddExpenseSheet(
                 value = amount,
                 onValueChange = { v -> amount = v.filter { it.isDigit() || it == '.' || it == ',' } },
                 label = { Text("Amount") },
-                prefix = { Text("฿ ", color = MutedColor, fontSize = 22.sp) },
+                prefix = { Text(Money.currency.symbol + " ", color = MutedColor, fontSize = 22.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
@@ -187,10 +187,10 @@ fun AddExpenseSheet(
                     .bouncyClick { datePicker = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = Lime)
+                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = Accent)
                 Spacer(Modifier.width(12.dp))
                 Text(date.fullLabel(), color = TextColor, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text("Change", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Change", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
 
             Text("Category", color = MutedColor, fontSize = 13.sp)
@@ -211,7 +211,7 @@ fun AddExpenseSheet(
                 onClick = { satang?.let { onSave(it, category, date, note.trim()) } },
                 enabled = satang != null && satang > 0,
                 shape = RoundedCornerShape(27.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = BgColor, disabledContainerColor = Card2Color),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = BgColor, disabledContainerColor = Card2Color),
                 modifier = Modifier.fillMaxWidth().height(54.dp),
             ) {
                 Text(
@@ -255,7 +255,7 @@ private fun DuplicateWarning(e: Expense) {
                 Text("Possible duplicate", color = Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(
-                "Already saved: ${baht(e.amountSatang)} · ${cat.label}" + if (e.note.isNotBlank()) " · ${e.note}" else "",
+                "Already saved: ${money(e.amountSatang)} · ${cat.label}" + if (e.note.isNotBlank()) " · ${e.note}" else "",
                 color = TextColor, fontSize = 13.sp, maxLines = 1,
             )
             Text(epochToDate(e.epochDay).fullLabel() + " · " + timeOf(e.createdAt), color = MutedColor, fontSize = 12.sp)
@@ -294,7 +294,7 @@ fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) ->
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                 onDismiss()
-            }) { Text("OK", color = Lime) }
+            }) { Text("OK", color = Accent) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = MutedColor) } },
     ) {
@@ -319,7 +319,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(baht(e.amountSatang), color = TextColor, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(money(e.amountSatang), color = TextColor, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text(epochToDate(e.epochDay).fullLabel(), color = MutedColor, fontSize = 13.sp)
                 }
                 Row(
@@ -346,7 +346,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                 Button(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = BgColor),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = BgColor),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Close", fontWeight = FontWeight.SemiBold) }
             }

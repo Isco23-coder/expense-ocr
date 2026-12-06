@@ -1,6 +1,7 @@
 package app.expensetracker.notify
 
 import app.expensetracker.model.Category
+import app.expensetracker.model.Currency
 import app.expensetracker.ocr.ReceiptReader
 
 /**
@@ -15,26 +16,44 @@ object PaymentParser {
         "th.co.truemoney.wallet" to "TrueMoney",
         "com.krungsri.kma" to "Krungsri",
     )
-    private val appHints = listOf("kasikorn" to "K PLUS", "truemoney" to "TrueMoney", "krungsri" to "Krungsri")
+    private val appHints = listOf(
+        "kasikorn" to "K PLUS", "truemoney" to "TrueMoney", "krungsri" to "Krungsri",
+        // Myanmar wallets and banks, matched loosely on the package name.
+        "kbz" to "KBZPay", "wavemoney" to "Wave Pay", "wavepay" to "Wave Pay",
+        "ayapay" to "AYA Pay", "cbpay" to "CB Pay", "uabpay" to "UAB Pay",
+    )
+    private val kyatApps = setOf("KBZPay", "Wave Pay", "AYA Pay", "CB Pay", "UAB Pay")
 
     fun appName(pkg: String): String? =
         apps[pkg] ?: appHints.firstOrNull { pkg.contains(it.first) }?.second
+
+    /** Which wallet a payment app's notifications belong to. */
+    fun currencyOf(appName: String): Currency = if (appName in kyatApps) Currency.MMK else Currency.THB
+
+    /** Burmese digits ၀-၉ written as 0-9, so amounts read the same. */
+    internal fun asciiDigits(text: String): String =
+        text.map { if (it in '၀'..'၉') '0' + (it - '၀') else it }.joinToString("")
 
     data class Payment(val amountSatang: Long, val merchant: String, val category: Category?)
 
     private val ignore = listOf("otp", "รหัส", "password", "เข้าสู่ระบบ", "log in", "login", "โปรโมชั่น", "promotion")
     private val incoming = listOf(
         "เงินเข้า", "รับเงิน", "รับโอน", "ได้รับ", "เงินโอนเข้า", "คืนเงิน", "received", "deposit", "incoming",
-        "refund", "cashback", "money in",
+        "refund", "cashback", "money in", "ငွေဝင်", "လက်ခံရရှိ", "ပြန်အမ်း",
     )
     private val outgoing = listOf(
         "ชำระ", "จ่าย", "โอน", "ถอน", "หัก", "ซื้อ", "เงินออก", "สแกน", "เติมเงิน",
         "paid", "payment", "pay ", "transfer", "withdraw", "debit", "spent", "purchase", "money out", "top up", "top-up",
+        "ငွေလွှဲ", "ပေးချေ", "ငွေထုတ်", "ဝယ်ယူ", "ငွေထွက်",
     )
-    private val balance = listOf("คงเหลือ", "ยอดเงิน", "balance", "avail", "available")
+    private val balance = listOf("คงเหลือ", "ยอดเงิน", "balance", "avail", "available", "လက်ကျန်")
 
-    private val amountRe = Regex(
+    private val baht = Regex(
         """(?:฿|THB)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:บาท|บ\.|THB|฿)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val kyat = Regex(
+        """(?:\bKs\.?|MMK)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:\bKs\b|MMK|kyats?|ကျပ်)""",
         RegexOption.IGNORE_CASE,
     )
     private val merchantRe = Regex(
@@ -42,7 +61,9 @@ object PaymentParser {
         RegexOption.IGNORE_CASE,
     )
 
-    fun parse(text: String): Payment? {
+    fun parse(raw: String, currency: Currency = Currency.THB): Payment? {
+        val amountRe = if (currency == Currency.MMK) kyat else baht
+        val text = asciiDigits(raw)
         val low = text.lowercase()
         if (ignore.any { low.contains(it) }) return null
         if (incoming.any { low.contains(it) }) return null

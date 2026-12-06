@@ -1,5 +1,9 @@
 package app.expensetracker.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.expensetracker.model.Currency
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -13,14 +17,22 @@ import kotlin.math.abs
 
 private val fmt = Locale.ENGLISH
 
-fun baht(satang: Long): String {
+/** The wallet being shown. Read inside a composable, so a switch redraws every amount. */
+object Money {
+    var currency by mutableStateOf(Currency.THB)
+}
+
+fun money(satang: Long, currency: Currency = Money.currency): String {
     val nf = NumberFormat.getNumberInstance(Locale.US)
     val hasCents = satang % 100 != 0L
     nf.minimumFractionDigits = if (hasCents) 2 else 0
     nf.maximumFractionDigits = 2
     val body = nf.format(abs(satang) / 100.0)
-    return (if (satang < 0) "-฿" else "฿") + body
+    return (if (satang < 0) "-" else "") + currency.prefix + body
 }
+
+/** Length of an amount as if it were written with a one-character symbol, so sizes don't depend on the wallet. */
+fun moneyWidth(satang: Long): Int = money(satang).length - Money.currency.prefix.length + 1
 
 /** "1250.5" style text for the amount field. */
 fun plainAmount(satang: Long): String =
@@ -72,5 +84,5 @@ fun changeLabel(percent: Int): String {
 }
 
 /** An average in satang rounded to whole baht, so it never shows stray satang. */
-fun averageBaht(totalSatang: Long, count: Int): Long =
+fun averageMoney(totalSatang: Long, count: Int): Long =
     if (count <= 0) 0L else Math.round(totalSatang.toDouble() / count / 100.0) * 100

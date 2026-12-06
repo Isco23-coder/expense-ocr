@@ -23,8 +23,11 @@ import app.expensetracker.Tab
 import app.expensetracker.data.Expense
 import app.expensetracker.importer.StatementItem
 import app.expensetracker.model.Category
+import app.expensetracker.model.Currency
 import java.time.LocalDate
 import java.time.YearMonth
+import androidx.compose.foundation.layout.Row
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,6 +40,9 @@ class ScreenshotTest {
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6, showSystemUi = false, maxPercentDifference = 0.1)
 
     private val today = LocalDate.now()
+
+    /** The wallet is a global; put it back so the other pictures are not tinted. */
+    @After fun resetWallet() { Money.currency = Currency.THB }
 
     private val sample: List<Expense> = buildList {
         fun add(daysAgo: Long, baht: Long, cat: Category, note: String) =
@@ -56,6 +62,7 @@ class ScreenshotTest {
         CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
             Box(Modifier.fillMaxSize().background(BgColor)) {
                 Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
+                    Row(Modifier.padding(start = 20.dp, top = 10.dp)) { ProfileChip(Money.currency) {} }
                     Header(tab = tab, title = title, onTitleClick = {}, onTab = {}, onSettings = {})
                     Box(Modifier.weight(1f)) { content() }
                 }
@@ -110,6 +117,47 @@ class ScreenshotTest {
                     StatementReview(items, onAdd = {})
                 }
             }
+        }
+    }
+
+    // ---- wallets ----
+
+    private val kyat: List<Expense> = sample.map {
+        // Kyat amounts run about a thousand times bigger than baht ones.
+        it.copy(amountSatang = it.amountSatang * 40, profile = "MMK", note = it.note.replace("Café Amazon", "Tea shop").replace("Lotus's", "City Mart"))
+    }
+
+    @Test fun walletSetup() = paparazzi.snapshot {
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme { WalletSetup(onPick = {}) } }
+    }
+
+    @Test fun walletSwitcher() = paparazzi.snapshot {
+        Frame(Tab.DAY, YearMonth.from(today).title()) {
+            DayScreen(all = sample, date = today, onSelectDate = {}, onOpenMonth = {}, onOpen = {}, onDelete = {})
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.BottomCenter) {
+            CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(CardColor).padding(top = 22.dp)
+                ) {
+                    ProfileList(Currency.THB, mapOf(Currency.THB to 1_243_000L, Currency.MMK to 48_600_000L), onPick = {})
+                }
+            } }
+        }
+    }
+
+    @Test fun dayKyat() = paparazzi.snapshot {
+        Money.currency = Currency.MMK
+        Frame(Tab.DAY, YearMonth.from(today).title()) {
+            DayScreen(all = kyat, date = today, onSelectDate = {}, onOpenMonth = {}, onOpen = {}, onDelete = {})
+        }
+    }
+
+    @Test fun monthKyat() = paparazzi.snapshot {
+        Money.currency = Currency.MMK
+        val month = YearMonth.from(today.minusMonths(1))
+        Frame(Tab.MONTH, month.title()) {
+            MonthScreen(all = kyat, month = month, onShift = {}, onOpenDay = {}, onOpen = {}, onDelete = {})
         }
     }
 }

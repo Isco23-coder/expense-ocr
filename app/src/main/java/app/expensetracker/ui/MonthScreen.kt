@@ -83,17 +83,18 @@ fun MonthScreen(
     val today = LocalDate.now()
     val isCurrent = month == YearMonth.from(today)
     val daysCounted = if (isCurrent) today.dayOfMonth else length
-    val avg = averageBaht(total, daysCounted)
+    val avg = averageMoney(total, daysCounted)
     val slices = remember(items) { slicesOf(items) }
     val byDay = remember(items) { items.groupBy { it.epochDay }.toSortedMap(reverseOrder()).toList() }
 
     val context = LocalContext.current
+    val wallet = Money.currency
     val scope = rememberCoroutineScope()
     var exportOpen by remember { mutableStateOf(false) }
     val export = { kind: ExportKind ->
         exportOpen = false
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { exportIntent(context, month, items, kind) } }
+            runCatching { withContext(Dispatchers.IO) { exportIntent(context, month, items, kind, wallet) } }
                 .onSuccess { context.startActivity(it) }
                 .onFailure { Toast.makeText(context, "Couldn't make the ${kind.ext.uppercase()} file", Toast.LENGTH_SHORT).show() }
         }
@@ -154,15 +155,15 @@ fun MonthScreen(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Total this month", color = MutedColor, fontSize = 13.sp)
-                        AnimatedBaht(
+                        AnimatedMoney(
                             total,
                             TextStyle(fontSize = heroSize(total, 40), fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
-                            color = Lime,
+                            color = Accent,
                         )
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Daily avg", color = MutedColor, fontSize = 12.sp)
-                        AnimatedBaht(avg, TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium))
+                        AnimatedMoney(avg, TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -190,10 +191,10 @@ fun MonthScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(d.fullLabel(), color = MutedColor, fontSize = 12.sp)
-                            AnimatedBaht(dayTotals[lastBar], TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+                            AnimatedMoney(dayTotals[lastBar], TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
                         }
                         Row(
-                            Modifier.clip(RoundedCornerShape(12.dp)).background(Lime)
+                            Modifier.clip(RoundedCornerShape(12.dp)).background(Accent)
                                 .bouncyClick(enabled = !d.isAfter(today)) { onOpenDay(d) }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -261,7 +262,7 @@ fun MonthScreen(
                         Text(c.label, color = TextColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("${month.fullTitle()} · ${sheetItems.size} items", color = MutedColor, fontSize = 12.sp)
                     }
-                    AnimatedBaht(sheetItems.sumOf { it.amountSatang }, TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                    AnimatedMoney(sheetItems.sumOf { it.amountSatang }, TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold))
                 }
                 Spacer(Modifier.height(8.dp))
                 if (sheetItems.isEmpty()) EmptyState("All gone.")
@@ -295,7 +296,7 @@ private fun DayRow(date: LocalDate, count: Int, total: Long, modifier: Modifier 
                 Text(date.relativeLabel(), color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text("$count ${if (count == 1) "item" else "items"}", color = MutedColor, fontSize = 12.sp)
             }
-            Text(baht(total), color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(money(total), color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = DimColor)
         }
         androidx.compose.material3.HorizontalDivider(color = LineColor)

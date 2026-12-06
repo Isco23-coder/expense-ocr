@@ -94,11 +94,11 @@ fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> 
             onClick = { onAdd(chosen) },
             enabled = chosen.isNotEmpty(),
             shape = RoundedCornerShape(27.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = BgColor, disabledContainerColor = Card2Color),
+            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = BgColor, disabledContainerColor = Card2Color),
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
             Text(
-                if (chosen.isEmpty()) "Nothing ticked" else "Add ${chosen.size} · ${baht(chosen.sumOf { it.amountSatang })}",
+                if (chosen.isEmpty()) "Nothing ticked" else "Add ${chosen.size} · ${money(chosen.sumOf { it.amountSatang })}",
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -115,7 +115,7 @@ private fun Line(
     modifier: Modifier = Modifier,
 ) {
     val alpha by animateFloatAsState(if (on) 1f else 0.45f, label = "a")
-    val box by animateColorAsState(if (on) Lime else Card2Color, label = "box")
+    val box by animateColorAsState(if (on) Accent else Card2Color, label = "box")
     val tint by animateColorAsState(category.color, label = "cat")
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).bouncyClick(onClick = onToggle).padding(vertical = 8.dp),
@@ -123,7 +123,7 @@ private fun Line(
     ) {
         Box(
             Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(box)
-                .border(1.5.dp, if (on) Lime else DimColor, RoundedCornerShape(7.dp)),
+                .border(1.5.dp, if (on) Accent else DimColor, RoundedCornerShape(7.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (on) Icon(Icons.Rounded.Check, null, tint = BgColor, modifier = Modifier.size(18.dp))
@@ -146,7 +146,7 @@ private fun Line(
             if (item.alreadySaved) Text("Already saved", color = Warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(
-            baht(item.amountSatang), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            money(item.amountSatang), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.graphicsLayer { this.alpha = alpha },
         )
     }

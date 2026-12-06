@@ -48,7 +48,7 @@ fun CrashDialog() {
                 cm.setPrimaryClip(ClipData.newPlainText("Crash", text))
                 Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
                 close()
-            }) { Text("Copy", color = Lime) }
+            }) { Text("Copy", color = Accent) }
         },
         dismissButton = { TextButton(onClick = close) { Text("Close", color = MutedColor) } },
     )

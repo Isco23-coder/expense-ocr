@@ -34,28 +34,38 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
+import app.expensetracker.model.Currency
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
-private val HeatColors = listOf(
+/** Calendar tints, in the colour of the wallet being shown. */
+private fun heatColors(): List<Color> = if (Money.currency == Currency.MMK) listOf(
+    Color(0xFF20242A),
+    Color(0xFF3F3015),
+    Color(0xFF7A5A18),
+    Color(0xFFC48A2E),
+    Accent,
+) else listOf(
     Color(0xFF20242A),
     Color(0xFF34411F),
     Color(0xFF55712A),
     Color(0xFF8DB443),
-    Lime,
+    Accent,
 )
 
 /** 0 for no spending, then 1–4 by how close the day is to the month's biggest day. */
 private fun level(v: Long, peak: Long): Int =
     if (v <= 0L) 0 else ceil(4.0 * v / peak.coerceAtLeast(1)).toInt().coerceIn(1, 4)
 
-private fun shortBaht(satang: Long): String {
+private fun shortMoney(satang: Long): String {
     val b = satang / 100
     return when {
         b <= 0 -> ""
+        b >= 10_000_000 -> "${b / 1_000_000}M"
+        b >= 1_000_000 -> "${(b / 100_000) / 10.0}M".replace(".0M", "M")
         b >= 10_000 -> "${b / 1000}k"
         b >= 1_000 -> "${(b / 100) / 10.0}k".replace(".0k", "k")
         else -> b.toString()
@@ -117,7 +127,7 @@ fun HeatCalendar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Less", color = DimColor, fontSize = 11.sp, modifier = Modifier.padding(end = 2.dp))
-            HeatColors.forEach { Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(it)) }
+            heatColors().forEach { Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(it)) }
             Text("More", color = DimColor, fontSize = 11.sp, modifier = Modifier.padding(start = 2.dp))
         }
     }
@@ -142,11 +152,11 @@ private fun HeatCell(
         delay(14L * order)
         pop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
     }
-    val bg by animateColorAsState(HeatColors[lvl], tween(500), label = "bg")
+    val bg by animateColorAsState(heatColors()[lvl], tween(500), label = "bg")
     val ring by animateColorAsState(
         when {
             isSelected -> TextColor
-            isToday -> Lime
+            isToday -> Accent
             else -> Color.Transparent
         },
         label = "ring",
@@ -169,7 +179,7 @@ private fun HeatCell(
     ) {
         Text("$day", color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 11.sp)
         Text(
-            shortBaht(value), color = fg.copy(alpha = 0.8f), fontSize = 10.sp, lineHeight = 10.sp, fontFamily = NumFont,
+            shortMoney(value), color = fg.copy(alpha = 0.8f), fontSize = 10.sp, lineHeight = 10.sp, fontFamily = NumFont,
             textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -189,7 +199,7 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
             sums[w] += dayTotals[i]
             counts[w]++
         }
-        LongArray(7) { averageBaht(sums[it], counts[it]) }
+        LongArray(7) { averageMoney(sums[it], counts[it]) }
     }
     val top = avg.indices.maxByOrNull { avg[it] } ?: 0
     val peak = avg[top].coerceAtLeast(1L)
@@ -203,7 +213,7 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("Weekly rhythm", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text("${topName}s cost most · avg ${baht(avg[top])}", color = MutedColor, fontSize = 12.sp)
+            Text("${topName}s cost most · avg ${money(avg[top])}", color = MutedColor, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (w in 0 until 7) {
@@ -214,7 +224,7 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
                         Box(
                             Modifier.fillMaxWidth().fillMaxHeight((0.1f + 0.9f * frac) * local + 0.001f)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(if (w == top && avg[w] > 0) Lime else Color(0xFF2E333A))
+                                .background(if (w == top && avg[w] > 0) Accent else Color(0xFF2E333A))
                         )
                     }
                     Spacer(Modifier.height(4.dp))

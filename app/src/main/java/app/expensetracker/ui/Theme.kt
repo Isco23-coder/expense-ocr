@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import app.expensetracker.R
 import app.expensetracker.model.Category
+import app.expensetracker.model.Currency
 
 val BgColor = Color(0xFF0E1013)
 val CardColor = Color(0xFF171A1E)
@@ -28,6 +29,10 @@ val TextColor = Color(0xFFF2F3F5)
 val MutedColor = Color(0xFFA3A9B3)
 val DimColor = Color(0xFF8A909A)
 val Lime = Color(0xFFC6F36B)
+val Amber = Color(0xFFFFB547)
+/** The wallet's colour: lime for Baht, amber for Kyat. Everything that was lime follows it. */
+val Accent: Color get() = Money.currency.accent
+val Currency.accent: Color get() = if (this == Currency.MMK) Amber else Lime
 val Danger = Color(0xFFFF8A7A)
 val Warn = Color(0xFFFFC65C)
 val Good = Color(0xFF6FD6C4)
@@ -66,9 +71,9 @@ val Category.icon: ImageVector
 fun ExpenseTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Lime,
+            primary = Accent,
             onPrimary = BgColor,
-            secondary = Lime,
+            secondary = Accent,
             onSecondary = BgColor,
             background = BgColor,
             onBackground = TextColor,

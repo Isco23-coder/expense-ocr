@@ -3,6 +3,7 @@ package app.expensetracker.ocr
 import android.content.Context
 import android.net.Uri
 import app.expensetracker.model.Category
+import app.expensetracker.model.Currency
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -50,12 +51,15 @@ object ReceiptReader {
         }.getOrDefault(Scan("", emptyList()))
     }
 
-    private val moneyCue = Regex("""฿|บาท|\bTHB\b|\bbaht\b""", RegexOption.IGNORE_CASE)
+    private val moneyCue = Regex("""฿|บาท|\bTHB\b|\bbaht\b|\bKs\b|\bMMK\b|\bkyats?\b|ကျပ်""", RegexOption.IGNORE_CASE)
+    private val ksWord = Regex("""\bks\b""")
 
-    fun parse(text: String): Result {
-        val amount = findAmount(text)
+    private fun hasKey(low: String) = amountKeys.any { low.contains(it) } || ksWord.containsMatchIn(low)
+
+    fun parse(text: String, currency: Currency = Currency.THB): Result {
+        val amount = findAmount(text, currency)
         val date = findDate(text)
-        val keyed = text.lines().any { l -> amountKeys.any { l.lowercase().contains(it) } }
+        val keyed = text.lines().any { l -> hasKey(l.lowercase()) }
         return Result(amount, date, findCategory(text), amount != null && (keyed || date != null || moneyCue.containsMatchIn(text)))
     }
 
@@ -65,6 +69,7 @@ object ReceiptReader {
 
     private val amountKeys = listOf(
         "amount", "total", "thb", "baht", "฿", "บาท", "จำนวน", "ยอด", "grand", "net", "paid", "pay",
+        "mmk", "kyat", "ကျပ်", "စုစုပေါင်း", "ကျသင့်ငွေ", "ပေးချေ",
     )
     private val numRe = Regex("""(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d{1,7})(\.\d{2})?(?![\d,]|\.\d)""")
 
@@ -81,19 +86,19 @@ object ReceiptReader {
 
     private fun Cand.looksLikeYear() = !formatted && satang % 100 == 0L && (satang / 100) in 1990..2600
 
-    private fun findAmount(text: String): Long? {
+    private fun findAmount(text: String, currency: Currency): Long? {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         val keyed = mutableListOf<Cand>()
         lines.forEachIndexed { i, line ->
             val low = line.lowercase()
-            if (amountKeys.any { low.contains(it) }) {
+            if (hasKey(low)) {
                 keyed += numbers(line)
                 lines.getOrNull(i + 1)?.let { keyed += numbers(it) }
             }
         }
         val all = lines.flatMap { numbers(it) }
         return (keyed.filter { it.formatted && it.satang > 0 }.maxByOrNull { it.satang }
-            ?: keyed.filter { it.satang in 1..10_000_000L && !it.looksLikeYear() }.maxByOrNull { it.satang }
+            ?: keyed.filter { it.satang in 1..currency.plausibleMax && !it.looksLikeYear() }.maxByOrNull { it.satang }
             ?: all.filter { it.formatted && it.satang > 0 }.maxByOrNull { it.satang })?.satang
     }
 
@@ -133,8 +138,8 @@ object ReceiptReader {
     private val categoryKeys: List<Pair<Category, List<String>>> = listOf(
         Category.TRANSPORT to listOf("grab", "bolt", "bts", "mrt", "taxi", "airport rail", "ptt", "shell", "bangchak", "esso", "caltex", "parking", "rabbit"),
         Category.FOOD to listOf("restaurant", "cafe", "café", "coffee", "starbucks", "kfc", "mcdonald", "food", "foodpanda", "lineman", "line man", "7-eleven", "7-11", "noodle", "bakery", "pizza", "sushi"),
-        Category.SHOPPING to listOf("lotus", "lotus's", "big c", "bigc", "tops", "makro", "shopee", "lazada", "central", "uniqlo", "watsons", "boots", "ikea", "mall"),
-        Category.BILLS to listOf("ais", "true", "dtac", "electric", "electricity", "mea", "pea", "water", "internet", "insurance", "bill"),
+        Category.SHOPPING to listOf("lotus", "lotus's", "big c", "bigc", "city mart", "citymart", "tops", "makro", "shopee", "lazada", "central", "uniqlo", "watsons", "boots", "ikea", "mall"),
+        Category.BILLS to listOf("ais", "true", "dtac", "electric", "electricity", "mea", "pea", "water", "internet", "insurance", "bill", "mpt", "ooredoo", "mytel"),
         Category.HEALTH to listOf("hospital", "clinic", "pharmacy", "dental"),
         Category.FUN to listOf("cinema", "major", "netflix", "spotify", "steam", "game", "concert", "ticket"),
     )

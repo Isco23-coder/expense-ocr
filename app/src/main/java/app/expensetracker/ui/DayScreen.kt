@@ -118,10 +118,10 @@ fun DayScreen(
                             (fadeIn() + slideInVertically { it / 2 }) togetherWith (fadeOut() + slideOutVertically { -it / 2 })
                         }, label = "label") { Text(it, color = MutedColor, fontSize = 13.sp) }
                         val amount = if (filter == null) dayTotal else shown.sumOf { it.amountSatang }
-                        AnimatedBaht(
+                        AnimatedMoney(
                             amount,
                             TextStyle(fontSize = heroSize(amount), fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
-                            color = Lime,
+                            color = Accent,
                         )
                         if (filter == null && change != null) {
                             val vs = if (date == LocalDate.now()) "yesterday" else date.minusDays(1).shortLabel()
@@ -144,7 +144,7 @@ fun DayScreen(
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 5.dp.toPx())),
                         )
                     }
-                    Text(numberText(baht(monthTotal)), color = TextColor, fontSize = 15.sp, fontFamily = NumFont, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                    Text(numberText(money(monthTotal)), color = TextColor, fontSize = 15.sp, fontFamily = NumFont, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Open month", tint = MutedColor, modifier = Modifier.size(16.dp).align(Alignment.CenterVertically))
                 }
             }
@@ -245,7 +245,7 @@ private fun WeekStrip(selected: LocalDate, spendDays: Set<Long>, onSelect: (Loca
 
 @Composable
 private fun DayCell(d: LocalDate, selected: Boolean, hasSpend: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) Lime else CardColor, label = "cellBg")
+    val bg by animateColorAsState(if (selected) Accent else CardColor, label = "cellBg")
     val fg by animateColorAsState(
         when {
             selected -> BgColor
@@ -270,7 +270,7 @@ private fun DayCell(d: LocalDate, selected: Boolean, hasSpend: Boolean, enabled:
         Spacer(Modifier.height(4.dp))
         Box(
             Modifier.size(4.dp).clip(CircleShape)
-                .background(if (hasSpend) (if (selected) BgColor else Lime) else androidx.compose.ui.graphics.Color.Transparent)
+                .background(if (hasSpend) (if (selected) BgColor else Accent) else androidx.compose.ui.graphics.Color.Transparent)
         )
     }
 }

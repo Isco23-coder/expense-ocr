@@ -96,9 +96,9 @@ fun numberText(text: String): AnnotatedString = buildAnnotatedString {
 
 /** Big-number size that steps down so long totals still fit on one line. */
 fun heroSize(satang: Long, max: Int = 44): TextUnit {
-    val n = baht(satang).length
+    val n = moneyWidth(satang)
     val base = max.toFloat()
-    return (if (n <= 7) base else if (n <= 9) base * 0.82f else base * 0.64f).sp
+    return (if (n <= 7) base else if (n <= 9) base * 0.82f else if (n <= 11) base * 0.64f else base * 0.5f).sp
 }
 
 /** Rounded top, zigzag "torn receipt" bottom. [depth] is the height of the teeth. */
@@ -149,7 +149,7 @@ fun Modifier.bouncyClick(enabled: Boolean = true, onClick: () -> Unit): Modifier
 
 /** A baht amount that counts up or down to its new value. */
 @Composable
-fun AnimatedBaht(satang: Long, style: TextStyle, modifier: Modifier = Modifier, color: Color = TextColor) {
+fun AnimatedMoney(satang: Long, style: TextStyle, modifier: Modifier = Modifier, color: Color = TextColor) {
     var from by remember { mutableLongStateOf(satang) }
     var to by remember { mutableLongStateOf(satang) }
     val progress = remember { Animatable(1f) }
@@ -162,7 +162,7 @@ fun AnimatedBaht(satang: Long, style: TextStyle, modifier: Modifier = Modifier, 
         }
     }
     val shown = from + ((to - from) * progress.value).toLong()
-    Text(numberText(baht(shown)), style = style.copy(fontFamily = NumFont), color = color, modifier = modifier, maxLines = 1)
+    Text(numberText(money(shown)), style = style.copy(fontFamily = NumFont), color = color, modifier = modifier, maxLines = 1)
 }
 
 /** Category donut. Tap a slice to pick that category, tap the middle to clear. */
@@ -325,7 +325,7 @@ fun ExpenseRow(
                     Text("${cat.label} · $sub", color = MutedColor, fontSize = 13.sp, maxLines = 1)
                 }
                 Text(
-                    numberText(baht(e.amountSatang)), color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                    numberText(money(e.amountSatang)), color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                     fontFamily = NumFont, maxLines = 1, softWrap = false,
                 )
             }
@@ -381,9 +381,9 @@ fun CategoryCard(
             Text(slice.category.label, color = MutedColor, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
             Text("${(share * 100).toInt()}%", color = MutedColor, fontSize = 12.sp, fontFamily = NumFont)
         }
-        val digits = baht(slice.value).length
+        val digits = moneyWidth(slice.value)
         Text(
-            numberText(baht(slice.value)), color = TextColor, fontSize = if (digits <= 7) 16.sp else if (digits <= 9) 14.sp else 12.sp,
+            numberText(money(slice.value)), color = TextColor, fontSize = if (digits <= 7) 16.sp else if (digits <= 9) 14.sp else 12.sp,
             fontWeight = FontWeight.Medium, fontFamily = NumFont, maxLines = 1, softWrap = false,
         )
         ProgressLine(share, slice.category.color)

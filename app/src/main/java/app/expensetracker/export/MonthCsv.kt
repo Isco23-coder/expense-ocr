@@ -2,14 +2,15 @@ package app.expensetracker.export
 
 import app.expensetracker.data.Expense
 import app.expensetracker.model.Category
+import app.expensetracker.model.Currency
 import app.expensetracker.ui.epochToDate
 import app.expensetracker.ui.timeOf
 import java.math.BigDecimal
 
 /** A month's expenses as a spreadsheet file: one row per expense, oldest first. */
-fun monthCsv(items: List<Expense>): String {
+fun monthCsv(items: List<Expense>, currency: Currency = Currency.THB): String {
     val sb = StringBuilder("﻿") // byte-order mark so Excel reads Thai and Burmese notes correctly
-    sb.append("Date,Time,Category,Note,Amount (THB)\r\n")
+    sb.append("Date,Time,Category,Note,Amount (${currency.code})\r\n")
     items.sortedWith(compareBy({ it.epochDay }, { it.createdAt })).forEach { e ->
         sb.append(epochToDate(e.epochDay)).append(',')
             .append(timeOf(e.createdAt)).append(',')

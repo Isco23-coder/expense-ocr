@@ -136,11 +136,11 @@ fun SuccessBurst(amount: Long, onDone: () -> Unit, modifier: Modifier = Modifier
             val c = center
             val base = 40.dp.toPx()
             val rr = base + ring.value * 70.dp.toPx()
-            drawCircle(Lime.copy(alpha = (1f - ring.value) * 0.7f), radius = rr, style = Stroke(width = 3.dp.toPx() * (1f - ring.value) + 0.5f))
+            drawCircle(Accent.copy(alpha = (1f - ring.value) * 0.7f), radius = rr, style = Stroke(width = 3.dp.toPx() * (1f - ring.value) + 0.5f))
             for (i in 0 until 10) {
                 val a = Math.toRadians(i * 36.0 + 18)
                 val d = base + ring.value * 80.dp.toPx()
-                val col = if (i % 2 == 0) Lime else Category.entries[i % Category.entries.size].color
+                val col = if (i % 2 == 0) Accent else Category.entries[i % Category.entries.size].color
                 drawCircle(
                     col.copy(alpha = 1f - ring.value),
                     radius = 4.dp.toPx() * (1f - ring.value * 0.6f),
@@ -152,7 +152,7 @@ fun SuccessBurst(amount: Long, onDone: () -> Unit, modifier: Modifier = Modifier
             Box(
                 Modifier.size(80.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                     .drawWithContent {
-                        drawCircle(Lime)
+                        drawCircle(Accent)
                         drawContent()
                     },
                 contentAlignment = Alignment.Center,
@@ -161,7 +161,7 @@ fun SuccessBurst(amount: Long, onDone: () -> Unit, modifier: Modifier = Modifier
             }
             Spacer(Modifier.height(14.dp))
             Text(
-                "+ ${baht(amount)}",
+                "+ ${money(amount)}",
                 color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.graphicsLayer {
                     alpha = ring.value

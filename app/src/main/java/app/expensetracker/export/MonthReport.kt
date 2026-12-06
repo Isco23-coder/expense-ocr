@@ -6,7 +6,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import app.expensetracker.data.Expense
 import app.expensetracker.model.Category
-import app.expensetracker.ui.baht
+import app.expensetracker.model.Currency
+import app.expensetracker.ui.money
 import app.expensetracker.ui.epochToDate
 import app.expensetracker.ui.fullTitle
 import app.expensetracker.ui.shortLabel
@@ -17,7 +18,7 @@ import java.time.YearMonth
  * A printable A4 summary of one month: total, spending by category, then every expense.
  * Drawing is separate from the PDF file so it can be checked on screen.
  */
-class MonthReport(private val month: YearMonth, items: List<Expense>, private val madeOn: LocalDate = LocalDate.now()) {
+class MonthReport(private val month: YearMonth, items: List<Expense>, private val currency: Currency = Currency.THB, private val madeOn: LocalDate = LocalDate.now()) {
     companion object {
         const val W = 595
         const val H = 842
@@ -68,7 +69,7 @@ class MonthReport(private val month: YearMonth, items: List<Expense>, private va
             canvas.drawText("SLIPSNAP · EXPENSE REPORT", M, 60f, paint(9f, MUTED, bold = true))
             canvas.drawText(month.fullTitle(), M, 96f, paint(26f, bold = true))
             canvas.drawText("Total spent", M, 134f, paint(10f, MUTED))
-            canvas.drawText(baht(total), M, 166f, paint(30f, ACCENT, bold = true))
+            canvas.drawText(money(total, currency), M, 166f, paint(30f, ACCENT, bold = true))
             val facts = "${rows.size} ${if (rows.size == 1) "expense" else "expenses"} · ${rows.map { it.epochDay }.toSet().size} days with spending"
             canvas.drawText(facts, right, 166f, paint(10f, MUTED, align = Paint.Align.RIGHT))
             y = 166f + 34f
@@ -78,7 +79,7 @@ class MonthReport(private val month: YearMonth, items: List<Expense>, private va
             byCategory.forEach { (c, n, sum) ->
                 canvas.drawText(c.label, M, y, paint(11f))
                 canvas.drawText("$n", M + 190f, y, paint(11f, MUTED, align = Paint.Align.RIGHT))
-                canvas.drawText(baht(sum), right - 60f, y, paint(11f, align = Paint.Align.RIGHT))
+                canvas.drawText(money(sum, currency), right - 60f, y, paint(11f, align = Paint.Align.RIGHT))
                 canvas.drawText("${if (total > 0) Math.round(sum * 100.0 / total) else 0}%", right, y, paint(11f, MUTED, align = Paint.Align.RIGHT))
                 y += ROW
             }
@@ -105,13 +106,13 @@ class MonthReport(private val month: YearMonth, items: List<Expense>, private va
             canvas.drawText(epochToDate(e.epochDay).shortLabel(), M, y, text)
             canvas.drawText(Category.of(e.category).label, M + 70f, y, text)
             canvas.drawText(fit(e.note.replace('\n', ' '), dim, noteWidth), M + 160f, y, dim)
-            canvas.drawText(baht(e.amountSatang), right, y, amt)
+            canvas.drawText(money(e.amountSatang, currency), right, y, amt)
             y += ROW
         }
         if (page == starts.lastIndex) {
             canvas.line(y - ROW + 8f)
             canvas.drawText("Total", M, y + 4f, paint(11f, bold = true))
-            canvas.drawText(baht(total), right, y + 4f, paint(11f, bold = true, align = Paint.Align.RIGHT))
+            canvas.drawText(money(total, currency), right, y + 4f, paint(11f, bold = true, align = Paint.Align.RIGHT))
         }
         val foot = paint(8.5f, MUTED)
         canvas.drawText("Made with SlipSnap · $madeOn", M, H - 24f, foot)

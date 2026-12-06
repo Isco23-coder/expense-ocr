@@ -1,6 +1,7 @@
 package app.expensetracker.ocr
 
 import app.expensetracker.model.Category
+import app.expensetracker.model.Currency
 import java.time.LocalDate
 
 /** One line of recognised text and where it sits on the picture (pixels). */
@@ -29,8 +30,11 @@ data class StatementRow(
 object StatementParser {
 
     // "-฿ 25.00", "+฿ 5,000.00", "- 25.00". OCR sometimes reads ฿ as B or as "8 ".
-    private val amountRe =
+    private val bahtAmountRe =
         Regex("""([+\-−–])\s*(?:[฿Bbß]\s*|8\s+)?(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})\s*(?:THB|บาท)?\s*$""")
+    // Kyat has no cents in daily use, so "-Ks 4,500" and "- 4,500 Ks" both count.
+    private val kyatAmountRe =
+        Regex("""([+\-−–])\s*(?:Ks\.?\s*|MMK\s*)?(\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?\s*(?:Ks|MMK|ကျပ်)?\s*$""", RegexOption.IGNORE_CASE)
     private val timeRe = Regex("""(?<![\d:])([01]?\d|2[0-3])[.:]([0-5]\d)(?![\d:])""")
     private val months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
     private val wordDateRe = Regex("""(\d{1,2})\s*([A-Za-z]{3,9})\.?,?\s*(\d{4}|\d{2})\b""")
@@ -54,7 +58,8 @@ object StatementParser {
     private fun isTime(t: String) = t.length <= 12 && timeRe.containsMatchIn(t) && dateOf(t) == null
 
     /** Returns the rows, or an empty list when the picture is not a transaction list. */
-    fun parse(lines: List<OcrLine>, today: LocalDate = LocalDate.now()): List<StatementRow> {
+    fun parse(lines: List<OcrLine>, today: LocalDate = LocalDate.now(), currency: Currency = Currency.THB): List<StatementRow> {
+        val amountRe = if (currency == Currency.MMK) kyatAmountRe else bahtAmountRe
         val sorted = lines.filter { it.text.isNotBlank() }.sortedBy { it.centerY }
         val amounts = sorted.mapNotNull { l -> amountRe.find(l.text.trim())?.let { l to it } }
         if (amounts.isEmpty()) return emptyList()
@@ -95,7 +100,7 @@ object StatementParser {
                 date = date,
                 time = time,
                 name = name,
-                amountSatang = whole * 100 + m.groupValues[3].toLong(),
+                amountSatang = whole * 100 + (m.groupValues[3].toLongOrNull() ?: 0L),
                 incoming = m.groupValues[1] == "+",
                 category = ReceiptReader.findCategory(name),
             )

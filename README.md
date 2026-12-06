@@ -31,6 +31,10 @@ except the update check.
   - Pictures with no payment in them are refused and not stored.
 - **Day view**
   - A week strip, the day's total with its change against the day before (for example "↑ 38% vs yesterday"), a category donut, and a swipe-to-delete list with undo.
+- **Two wallets**
+  - Baht and Kyat are separate books: each has its own expenses, totals, heatmap and exports, and nothing is converted.
+  - The first launch asks which wallet to start with; a chip above the header switches. The app takes the wallet's colour (lime for Baht, amber for Kyat).
+  - Receipts, transaction lists and payment notifications are read with the current wallet's currency (Baht, or Ks/MMK).
 - **Month view**
   - A heat calendar, where the darker the day, the more was spent.
   - A weekly rhythm card that shows which weekday costs the most.

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import app.expensetracker.data.Expense
+import app.expensetracker.model.Currency
 import java.io.File
 import java.time.YearMonth
 
@@ -14,14 +15,14 @@ enum class ExportKind(val mime: String, val ext: String) {
 }
 
 /** Writes the month to a file in the cache and returns the share sheet for it. Call off the main thread. */
-fun exportIntent(context: Context, month: YearMonth, items: List<Expense>, kind: ExportKind): Intent {
+fun exportIntent(context: Context, month: YearMonth, items: List<Expense>, kind: ExportKind, currency: Currency): Intent {
     val dir = File(context.cacheDir, "exports").apply { mkdirs() }
     dir.listFiles()?.forEach { it.delete() } // only the latest export is kept
-    val file = File(dir, "SlipSnap-$month.${kind.ext}")
+    val file = File(dir, "SlipSnap-$month-${currency.code}.${kind.ext}")
     when (kind) {
-        ExportKind.CSV -> file.writeText(monthCsv(items), Charsets.UTF_8)
+        ExportKind.CSV -> file.writeText(monthCsv(items, currency), Charsets.UTF_8)
         ExportKind.PDF -> {
-            val report = MonthReport(month, items)
+            val report = MonthReport(month, items, currency)
             val doc = PdfDocument()
             try {
                 repeat(report.pageCount) { i ->
@@ -39,7 +40,7 @@ fun exportIntent(context: Context, month: YearMonth, items: List<Expense>, kind:
     val send = Intent(Intent.ACTION_SEND).apply {
         type = kind.mime
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "SlipSnap $month")
+        putExtra(Intent.EXTRA_SUBJECT, "SlipSnap $month (${currency.code})")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     return Intent.createChooser(send, "Share $month").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

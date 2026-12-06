@@ -105,6 +105,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var viewing by remember { mutableStateOf<Expense?>(null) }
     var jumpPicker by remember { mutableStateOf(false) }
+    var wallets by remember { mutableStateOf(false) }
 
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_BATCH)) { uris ->
         vm.enqueue(uris)
@@ -144,6 +145,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize().background(BgColor)) {
         Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.padding(start = 20.dp, top = 10.dp)) { ProfileChip(vm.profile) { wallets = true } }
             Header(
                 tab = vm.tab,
                 title = if (vm.tab == Tab.DAY) YearMonth.from(vm.selectedDate).title() else vm.month.title(),
@@ -220,7 +222,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
                     data,
                     containerColor = Card2Color,
                     contentColor = TextColor,
-                    actionColor = Lime,
+                    actionColor = Accent,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
@@ -277,6 +279,11 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             onDismiss = { settings = false },
         )
     }
+    if (wallets) {
+        val totals by remember { vm.monthTotals() }.collectAsStateWithLifecycle(emptyMap())
+        ProfileSheet(vm.profile, totals, onPick = vm::switchProfile, onDismiss = { wallets = false })
+    }
+    if (vm.needsSetup) WalletSetup(onPick = vm::switchProfile)
     if (jumpPicker) {
         DateDialog(vm.selectedDate, onDismiss = { jumpPicker = false }, onPick = vm::openDay)
     }
@@ -288,7 +295,7 @@ internal fun Header(tab: Tab, title: String, onTitleClick: () -> Unit, onTab: (T
     val base = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = minOf(base.fontScale, 1.1f))) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).bouncyClick(onClick = onTitleClick)) {
@@ -381,7 +388,7 @@ internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () ->
             Text("Screenshot", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
         Row(
-            Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).background(Lime)
+            Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).background(Accent)
                 .bouncyClick(enabled = !busy, onClick = onCamera).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

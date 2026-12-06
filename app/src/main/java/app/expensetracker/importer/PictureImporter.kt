@@ -3,6 +3,7 @@ package app.expensetracker.importer
 import android.content.Context
 import android.net.Uri
 import app.expensetracker.data.ImageStore
+import app.expensetracker.model.Currency
 import app.expensetracker.ocr.ReceiptReader
 import app.expensetracker.ocr.StatementParser
 import app.expensetracker.ocr.StatementRow
@@ -33,11 +34,11 @@ class PictureImporter(private val context: Context) {
     }
 
     /** [knownHashes] holds the hashes already saved or queued; new ones are added to it. */
-    suspend fun import(uris: List<Uri>, knownHashes: MutableSet<String>): Batch {
+    suspend fun import(uris: List<Uri>, knownHashes: MutableSet<String>, currency: Currency = Currency.THB): Batch {
         val batch = Batch()
         for (uri in uris) {
             try {
-                importOne(uri, knownHashes, batch)
+                importOne(uri, knownHashes, batch, currency)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -48,7 +49,7 @@ class PictureImporter(private val context: Context) {
         return batch
     }
 
-    private suspend fun importOne(uri: Uri, knownHashes: MutableSet<String>, batch: Batch) {
+    private suspend fun importOne(uri: Uri, knownHashes: MutableSet<String>, batch: Batch, currency: Currency) {
         val img = ImageStore.import(context, uri)
         if (img == null) {
             batch.failed++
@@ -60,8 +61,8 @@ class PictureImporter(private val context: Context) {
             return
         }
         val scan = ReceiptReader.scan(context, img.path)
-        val listRows = StatementParser.parse(scan.lines)
-        val single = ReceiptReader.parse(scan.text)
+        val listRows = StatementParser.parse(scan.lines, currency = currency)
+        val single = ReceiptReader.parse(scan.text, currency)
         when {
             listRows.isNotEmpty() -> {
                 // Rows under no date header take the date printed elsewhere, or today.

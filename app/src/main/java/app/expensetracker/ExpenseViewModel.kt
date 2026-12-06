@@ -22,6 +22,8 @@ import app.expensetracker.importer.Prefill
 import app.expensetracker.importer.StatementItem
 import app.expensetracker.importer.StatementMatcher
 import app.expensetracker.model.Category
+import app.expensetracker.model.Currency
+import app.expensetracker.ui.Money
 import app.expensetracker.update.UpdateState
 import app.expensetracker.update.Updater
 import java.io.File
@@ -30,7 +32,12 @@ import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -46,12 +53,50 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val importer = PictureImporter(app)
 
+    /**
+     * The wallet on screen. Wallets are separate books: everything below (expenses, pending
+     * payments, duplicate checks, exports) only sees the current one. A fresh install has none
+     * yet and asks first; an install that already has data is the Baht wallet.
+     */
+    var profile by mutableStateOf(Currency.of(prefs.getString("profile", null)))
+        private set
+    var needsSetup by mutableStateOf(!prefs.contains("profile") && !prefs.contains("shrunk-1200"))
+        private set
+    private val profileFlow = MutableStateFlow(profile)
+
+    init {
+        Money.currency = profile
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val expenses: StateFlow<List<Expense>> =
-        dao.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        profileFlow.flatMapLatest { dao.all(it.code) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Payments caught from notifications, waiting for review. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val pending: StateFlow<List<Pending>> =
-        pendingDao.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        profileFlow.flatMapLatest { pendingDao.all(it.code) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** This month's total in each wallet, for the switcher. */
+    fun monthTotals(): Flow<Map<Currency, Long>> {
+        val m = YearMonth.now()
+        return dao.totals(m.atDay(1).toEpochDay(), m.atEndOfMonth().toEpochDay())
+            .map { rows -> rows.associate { Currency.of(it.profile) to it.total } }
+    }
+
+    /** Opens a wallet. Pictures still waiting for review belong to the one they were taken in, so they are dropped. */
+    fun switchProfile(c: Currency) {
+        if (c == profile && !needsSetup) return
+        needsSetup = false
+        prefs.edit().putString("profile", c.code).apply()
+        if (c != profile) {
+            if (queue.isNotEmpty()) cancelAll()
+            statement = null
+            profile = c
+            Money.currency = c
+            profileFlow.value = c
+        }
+    }
 
     var tab by mutableStateOf(Tab.DAY)
         private set
@@ -139,10 +184,10 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             importing = true
             val batch = withContext(Dispatchers.IO) {
                 val known = HashSet(dao.hashes()).apply { queue.mapNotNullTo(this) { it.hash } }
-                importer.import(uris, known).also { cleanCameraCache() }
+                importer.import(uris, known, profile).also { cleanCameraCache() }
             }
             val matched = withContext(Dispatchers.IO) {
-                runCatching { StatementMatcher.match(batch.rows) { dao.amountsOn(it) } }
+                runCatching { StatementMatcher.match(batch.rows) { dao.amountsOn(it, profile.code) } }
                     .onFailure { batch.lastError = it.toString().take(200) }
                     .getOrDefault(StatementMatcher.Result(emptyList(), 0))
             }
@@ -176,6 +221,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                     category = it.category.name,
                     epochDay = it.date.toEpochDay(),
                     note = listOfNotNull(it.name, it.time).joinToString(" · "),
+                    profile = profile.code,
                 )
             }) }.onFailure { messages.tryEmit("Couldn't save: $it") }
         }
@@ -253,6 +299,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                     note = note,
                     imagePath = d.imagePath,
                     imageHash = d.hash,
+                    profile = profile.code,
                 )
             )
             d.pendingId?.let { pendingDao.delete(it) }

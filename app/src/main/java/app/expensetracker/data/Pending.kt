@@ -1,6 +1,7 @@
 package app.expensetracker.data
 
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
@@ -22,12 +23,13 @@ data class Pending(
     val category: String?,
     val text: String,
     val postedAt: Long,
+    @ColumnInfo(defaultValue = "THB") val profile: String = "THB",
 )
 
 @Dao
 interface PendingDao {
-    @Query("SELECT * FROM pending ORDER BY postedAt")
-    fun all(): Flow<List<Pending>>
+    @Query("SELECT * FROM pending WHERE profile = :profile ORDER BY postedAt")
+    fun all(profile: String): Flow<List<Pending>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(p: Pending): Long

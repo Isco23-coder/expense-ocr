@@ -71,11 +71,11 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
     } ?: return
     Row(
         Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)).background(Lime.copy(alpha = 0.14f)).shimmer(Lime.copy(alpha = 0.12f))
+            .clip(RoundedCornerShape(20.dp)).background(Accent.copy(alpha = 0.14f)).shimmer(Accent.copy(alpha = 0.12f))
             .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Lime, modifier = Modifier.size(22.dp))
+        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Version ${release.versionName} is ready", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -86,7 +86,7 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
                         Spacer(Modifier.height(5.dp))
                         Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Card2Color)) {
                             val shown by animateFloatAsState(progress, tween(250), label = "dl")
-                            Box(Modifier.fillMaxWidth(shown).height(4.dp).clip(CircleShape).background(Lime))
+                            Box(Modifier.fillMaxWidth(shown).height(4.dp).clip(CircleShape).background(Accent))
                         }
                     }
                 } else {
@@ -101,7 +101,7 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
         AnimatedContent(state::class, transitionSpec = { (fadeIn() + slideInVertically { it }) togetherWith (fadeOut() + slideOutVertically { -it }) }, label = "btn") { kind ->
             when (kind) {
                 UpdateState.Downloading::class -> CircularProgressIndicator(
-                    progress = { progress }, color = Lime, trackColor = Card2Color, strokeWidth = 3.dp,
+                    progress = { progress }, color = Accent, trackColor = Card2Color, strokeWidth = 3.dp,
                     modifier = Modifier.padding(horizontal = 12.dp).size(26.dp),
                 )
                 UpdateState.Ready::class -> PillButton("Install", onInstall)
@@ -120,7 +120,7 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
 private fun PillButton(text: String, onClick: () -> Unit) {
     Text(
         text, color = BgColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape).background(Lime).bouncyClick(onClick = onClick)
+        modifier = Modifier.clip(CircleShape).background(Accent).bouncyClick(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
@@ -148,7 +148,7 @@ fun PendingBanner(items: List<Pending>, onReview: () -> Unit) {
                 )
             }
             Text(
-                "${baht(total)} · from ${items.map { it.app }.distinct().joinToString(", ")}",
+                "${money(total)} · from ${items.map { it.app }.distinct().joinToString(", ")}",
                 color = MutedColor, fontSize = 12.sp, maxLines = 1,
             )
         }
@@ -189,14 +189,14 @@ fun SettingsSheet(
                 AnimatedContent(update, contentKey = { it::class }, label = "upd") { s ->
                     when (s) {
                         is UpdateState.Checking -> StatusLine("Checking…", MutedColor, busy = true)
-                        is UpdateState.UpToDate -> ActionLine("You have the newest version", Lime, "Check again", onCheckUpdate)
+                        is UpdateState.UpToDate -> ActionLine("You have the newest version", Accent, "Check again", onCheckUpdate)
                         is UpdateState.Failed -> ActionLine(s.message, Danger, "Try again", onCheckUpdate)
                         is UpdateState.Available -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ActionLine("Version ${s.release.versionName} is available", Lime, "Update", onUpdate)
+                            ActionLine("Version ${s.release.versionName} is available", Accent, "Update", onUpdate)
                             s.release.notes.forEach { Text("• $it", color = MutedColor, fontSize = 13.sp) }
                         }
                         is UpdateState.Downloading -> StatusLine("Downloading ${s.release.versionName}… ${(progress * 100).toInt()}%", MutedColor, busy = true)
-                        is UpdateState.Ready -> ActionLine("Downloaded — ready to install", Lime, "Install", onInstall)
+                        is UpdateState.Ready -> ActionLine("Downloaded — ready to install", Accent, "Install", onInstall)
                         UpdateState.Idle -> ActionLine("Updates are checked when the app opens", MutedColor, "Check now", onCheckUpdate)
                     }
                 }
@@ -207,14 +207,14 @@ fun SettingsSheet(
                 Icons.Rounded.NotificationsActive, "Payment notifications",
                 "Catches payments from K PLUS, TrueMoney and Krungsri. You confirm each one before it's saved. Other notifications are ignored.",
             ) {
-                val dot by animateColorAsState(if (listening) Lime else DimColor, label = "dot")
+                val dot by animateColorAsState(if (listening) Accent else DimColor, label = "dot")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (listening) PulsingDot(dot) else Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
                     }
                     Spacer(Modifier.width(6.dp))
                     AnimatedContent(listening, label = "on") { on ->
-                        Text(if (on) "On" else "Off", color = if (on) Lime else MutedColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (on) "On" else "Off", color = if (on) Accent else MutedColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.weight(1f))
                     PillButton(if (listening) "Settings" else "Turn on") {
@@ -227,7 +227,7 @@ fun SettingsSheet(
                         color = MutedColor, fontSize = 12.sp,
                     )
                     Text(
-                        "Open App info", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        "Open App info", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).bouncyClick {
                             context.startActivity(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
@@ -259,7 +259,7 @@ private fun SettingCard(icon: ImageVector, title: String, sub: String, content: 
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(BgColor), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = Lime, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -275,7 +275,7 @@ private fun SettingCard(icon: ImageVector, title: String, sub: String, content: 
 private fun StatusLine(text: String, color: Color, busy: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
         if (busy) {
-            CircularProgressIndicator(color = Lime, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(10.dp))
         }
         Text(text, color = color, fontSize = 14.sp)
