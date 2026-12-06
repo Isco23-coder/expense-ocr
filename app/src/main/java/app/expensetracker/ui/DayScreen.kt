@@ -18,8 +18,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -92,13 +90,9 @@ fun DayScreen(
     val slices = remember(dayItems) { slicesOf(dayItems) }
     val dayTotal = dayItems.sumOf { it.amountSatang }
     val prevTotal = remember(all, epoch) { all.filter { it.epochDay == epoch - 1 }.sumOf { it.amountSatang } }
-    val prevByCat = remember(all, epoch) {
-        all.filter { it.epochDay == epoch - 1 }.groupBy { Category.of(it.category) }.mapValues { (_, l) -> l.sumOf { it.amountSatang } }
-    }
+    val change = changePercent(dayTotal, prevTotal)
     var filter by remember(epoch) { mutableStateOf<Category?>(null) }
     val shown = if (filter == null) dayItems else dayItems.filter { Category.of(it.category) == filter }
-    val change = if (filter == null) changePercent(dayTotal, prevTotal)
-    else changePercent(shown.sumOf { it.amountSatang }, prevByCat[filter] ?: 0L)
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -129,7 +123,7 @@ fun DayScreen(
                             TextStyle(fontSize = heroSize(amount), fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
                             color = Lime,
                         )
-                        if (change != null) {
+                        if (filter == null && change != null) {
                             val vs = if (date == LocalDate.now()) "yesterday" else date.minusDays(1).shortLabel()
                             ChangeChip(change, vs)
                         }
@@ -163,13 +157,12 @@ fun DayScreen(
                     // Large system text: two cards across so names and amounts are not cut off.
                     val cols = if (LocalDensity.current.fontScale > 1.15f) 2 else 3
                     slices.chunked(cols).forEach { row ->
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { s ->
                                 CategoryCard(
                                     s, s.value / total, filter == s.category,
-                                    change = changePercent(s.value, prevByCat[s.category] ?: 0L),
                                     onClick = { filter = if (filter == s.category) null else s.category },
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                             repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -279,5 +272,37 @@ private fun DayCell(d: LocalDate, selected: Boolean, hasSpend: Boolean, enabled:
             Modifier.size(4.dp).clip(CircleShape)
                 .background(if (hasSpend) (if (selected) BgColor else Lime) else androidx.compose.ui.graphics.Color.Transparent)
         )
+    }
+}
+
+/** "↑ 38% vs yesterday", or "↑ 4.7× yesterday" once it has doubled: spending more than the day before is amber, less is teal. */
+@Composable
+private fun ChangeChip(percent: Int, versus: String) {
+    val color = when {
+        percent > 0 -> Warn
+        percent < 0 -> Good
+        else -> MutedColor
+    }
+    val arrow = when {
+        percent > 0 -> "↑ "
+        percent < 0 -> "↓ "
+        else -> ""
+    }
+    val spoken = when {
+        percent >= 100 -> "${changeLabel(percent).dropLast(1)} times $versus"
+        percent > 0 -> "Up $percent percent compared with $versus"
+        percent < 0 -> "Down ${abs(percent)} percent compared with $versus"
+        else -> "Same as $versus"
+    }
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "$arrow${changeLabel(percent)}", color = color, fontSize = 13.sp, fontFamily = NumFont, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+        Text(if (percent >= 100) versus else "vs $versus", color = MutedColor, fontSize = 13.sp)
     }
 }
