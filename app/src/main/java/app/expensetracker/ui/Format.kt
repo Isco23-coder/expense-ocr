@@ -64,6 +64,13 @@ fun epochToMonth(epochDay: Long): YearMonth = YearMonth.from(LocalDate.ofEpochDa
 fun changePercent(now: Long, before: Long): Int? =
     if (before <= 0L) null else Math.round((now - before) * 100.0 / before).toInt()
 
+/** "38%" for an ordinary change, "4.7×" once spending has at least doubled. Takes the signed percent. */
+fun changeLabel(percent: Int): String {
+    if (percent < 100) return "${Math.abs(percent)}%"
+    val tenths = (100 + percent + 5) / 10
+    return if (tenths % 10 == 0) "${tenths / 10}×" else "${tenths / 10}.${tenths % 10}×"
+}
+
 /** An average in satang rounded to whole baht, so it never shows stray satang. */
 fun averageBaht(totalSatang: Long, count: Int): Long =
     if (count <= 0) 0L else Math.round(totalSatang.toDouble() / count / 100.0) * 100

@@ -275,7 +275,7 @@ private fun DayCell(d: LocalDate, selected: Boolean, hasSpend: Boolean, enabled:
     }
 }
 
-/** "↑ 38% vs yesterday": spending more than the day before is amber, less is teal. */
+/** "↑ 38% vs yesterday", or "↑ 4.7× yesterday" once it has doubled: spending more than the day before is amber, less is teal. */
 @Composable
 private fun ChangeChip(percent: Int, versus: String) {
     val color = when {
@@ -289,6 +289,7 @@ private fun ChangeChip(percent: Int, versus: String) {
         else -> ""
     }
     val spoken = when {
+        percent >= 100 -> "${changeLabel(percent).dropLast(1)} times $versus"
         percent > 0 -> "Up $percent percent compared with $versus"
         percent < 0 -> "Down ${abs(percent)} percent compared with $versus"
         else -> "Same as $versus"
@@ -299,9 +300,9 @@ private fun ChangeChip(percent: Int, versus: String) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            "$arrow${abs(percent)}%", color = color, fontSize = 13.sp, fontFamily = NumFont, fontWeight = FontWeight.SemiBold,
+            "$arrow${changeLabel(percent)}", color = color, fontSize = 13.sp, fontFamily = NumFont, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
         )
-        Text("vs $versus", color = MutedColor, fontSize = 13.sp)
+        Text(if (percent >= 100) versus else "vs $versus", color = MutedColor, fontSize = 13.sp)
     }
 }
