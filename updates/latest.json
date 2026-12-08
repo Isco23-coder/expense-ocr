@@ -1,8 +1,8 @@
 {
-  "versionCode": 17,
-  "versionName": "1.7.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.7.0.apk",
-  "sha256": "b0df746edf31c800d1b52a714b2639ff1340edb81a8ae6b8f4ef7d7fd0c32818",
+  "versionCode": 18,
+  "versionName": "1.7.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.7.1.apk",
+  "sha256": "127f697278977c58c7bebe0de02daed43b1057abd91fdf464cd1928337cff3f9",
   "size": 21761626,
-  "notes": ["Back up everything to one zip and restore it from Settings, pictures included", "This week on the Day screen, compared with the week before", "Kyat receipts read better"]
+  "notes": ["Fixed a wrong total on payment slips: digits inside transaction IDs are no longer read as the amount", "The total is now read from the same row as \"Total amount\""]
 }
