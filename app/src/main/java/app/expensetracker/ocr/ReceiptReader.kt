@@ -53,8 +53,42 @@ object ReceiptReader {
 
     private val moneyCue = Regex("""฿|บาท|\bTHB\b|\bbaht\b|\bKs\b|\bMMK\b|\bkyats?\b|ကျပ်""", RegexOption.IGNORE_CASE)
     private val ksWord = Regex("""\bks\b""")
+    /** ฿ is often read as a B (or ß) stuck to the number: "B 499.03". */
+    private val signAsLetter = Regex("""(?<![a-z0-9])[bß]\s?(?=\d)""")
 
-    private fun hasKey(low: String) = amountKeys.any { low.contains(it) } || ksWord.containsMatchIn(low)
+    private fun hasKey(low: String) =
+        amountKeys.any { low.contains(it) } || ksWord.containsMatchIn(low) || signAsLetter.containsMatchIn(low)
+
+    /**
+     * Like [parse] for the text, but first looks at where things sit on the picture: a slip
+     * lists labels in one column and values in another, so the value of "Total amount" is the
+     * number on the same row, not whatever line follows the label in the text.
+     */
+    fun parse(scan: Scan, currency: Currency = Currency.THB): Result {
+        val byText = parse(scan.text, currency)
+        val onRow = amountOnRow(scan.lines, currency) ?: return byText
+        return byText.copy(amountSatang = onRow, looksLikePayment = true)
+    }
+
+    private val strongLabel = Regex(
+        """(?i)\b(total\s+amount|grand\s+total|amount\s+paid|amount\s+due|total\s+paid|net\s+total|total)\b|ยอดรวม|ยอดชำระ|จำนวนเงินรวม|ยอดสุทธิ|စုစုပေါင်း|ကျသင့်ငွေ"""
+    )
+    private val weakLabel = Regex("""(?i)\bamount\b|จำนวนเงิน|ยอด""")
+
+    internal fun amountOnRow(lines: List<OcrLine>, currency: Currency): Long? {
+        fun valueFor(label: OcrLine): Cand? {
+            val sameLine = numbers(label.text).filter { it.formatted }
+            val others = lines.filter { it !== label && kotlin.math.abs(it.centerY - label.centerY) <= label.height * 0.8 && it.left >= label.left + (label.right - label.left) / 3 }
+                .sortedBy { it.left }
+                .flatMap { numbers(it.text) }
+            return (others + sameLine).filter { it.satang in 1..currency.plausibleMax }
+                .let { c -> c.firstOrNull { it.formatted } ?: c.firstOrNull { !it.looksLikeYear() } }
+        }
+        fun best(label: Regex) = lines.filter { label.containsMatchIn(it.text) }
+            .sortedByDescending { it.centerY } // the total is at the bottom of a receipt
+            .firstNotNullOfOrNull { valueFor(it) }
+        return (best(strongLabel) ?: best(weakLabel))?.satang
+    }
 
     fun parse(text: String, currency: Currency = Currency.THB): Result {
         val amount = findAmount(text, currency)
@@ -73,7 +107,22 @@ object ReceiptReader {
     )
     private val numRe = Regex("""(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d{1,7})(\.\d{2})?(?![\d,]|\.\d)""")
 
+    /** Order and transaction IDs such as "APF261208193326P3043J52": long, with letters and digits mixed. */
+    private fun idTokenAt(line: String, index: Int): Boolean {
+        var a = index
+        var b = index
+        while (a > 0 && !line[a - 1].isWhitespace()) a--
+        while (b < line.length && !line[b].isWhitespace()) b++
+        val token = line.substring(a, b)
+        if (token.length < 10) return false
+        if (currencyPrefixed.matches(token)) return false // "THB1,250.00"
+        return token.count { it.isLetter() } >= 3 && token.count { it.isDigit() } >= 3
+    }
+
+    private val currencyPrefixed = Regex("""(?i)(?:THB|MMK|Ks|฿|B)[\d.,]+""")
+
     private fun numbers(line: String): List<Cand> = numRe.findAll(line).mapNotNull { m ->
+        if (idTokenAt(line, m.range.first)) return@mapNotNull null
         val before = line.getOrNull(m.range.first - 1)
         val after = line.getOrNull(m.range.last + 1)
         // Skip parts of times (12:40) and dates (04/12/2026).

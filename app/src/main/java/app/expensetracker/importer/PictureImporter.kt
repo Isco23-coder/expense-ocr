@@ -62,7 +62,7 @@ class PictureImporter(private val context: Context) {
         }
         val scan = ReceiptReader.scan(context, img.path)
         val listRows = StatementParser.parse(scan.lines, currency = currency)
-        val single = ReceiptReader.parse(scan.text, currency)
+        val single = ReceiptReader.parse(scan, currency)
         when {
             listRows.isNotEmpty() -> {
                 // Rows under no date header take the date printed elsewhere, or today.
