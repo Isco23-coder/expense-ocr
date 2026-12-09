@@ -1,6 +1,5 @@
 package app.expensetracker.ui
 
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -56,7 +55,7 @@ fun StatementSheet(items: List<StatementItem>, onAdd: (List<StatementItem>) -> U
         onDismissRequest = onCancel,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = BgColor,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(16.dp),
     ) {
         StatementReview(items, onAdd)
     }
@@ -95,7 +94,7 @@ fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> 
         Button(
             onClick = { onAdd(chosen) },
             enabled = chosen.isNotEmpty(),
-            shape = RectangleShape,
+            shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink, disabledContainerColor = Card2Color),
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
@@ -120,19 +119,19 @@ private fun Line(
     val box by animateColorAsState(if (on) Accent else Card2Color, label = "box")
     val tint by animateColorAsState(category.color, label = "cat")
     Row(
-        modifier.fillMaxWidth().clip(RectangleShape).bouncyClick(onClick = onToggle).padding(vertical = 8.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).bouncyClick(onClick = onToggle).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(24.dp).clip(RectangleShape).background(box)
-                .border(1.5.dp, if (on) Accent else DimColor, RectangleShape),
+            Modifier.size(24.dp).clip(RoundedCornerShape(16.dp)).background(box)
+                .border(1.5.dp, if (on) Accent else DimColor, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (on) Icon(Icons.Rounded.Check, null, tint = Ink, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
         Box(
-            Modifier.size(38.dp).graphicsLayer { this.alpha = alpha }.clip(RectangleShape)
+            Modifier.size(38.dp).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(16.dp))
                 .background(tint.copy(alpha = 0.18f)).bouncyClick(onClick = onCategory),
             contentAlignment = Alignment.Center,
         ) {

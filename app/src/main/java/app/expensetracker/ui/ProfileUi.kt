@@ -74,13 +74,13 @@ fun WalletSetup(onPick: (Currency) -> Unit) {
 @Composable
 fun ProfileChip(c: Currency, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 44.dp).border(2.dp, Ink).bouncyClick(onClick = onClick).padding(start = 10.dp, end = 4.dp)
+        Modifier.heightIn(min = 44.dp).clip(CircleShape).background(c.accent).bouncyClick(onClick = onClick).padding(start = 14.dp, end = 6.dp)
             .semantics { contentDescription = "Wallet ${c.label}. Switch wallet" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(c.symbol, color = Ink, fontFamily = Display, fontSize = 15.sp)
         Spacer(Modifier.width(6.dp))
-        MonoLabel(c.label, size = 12)
+        Text(c.label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
     }
 }

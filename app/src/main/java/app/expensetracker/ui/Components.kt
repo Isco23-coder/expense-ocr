@@ -246,10 +246,10 @@ fun ProgressLine(fraction: Float, color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Thumb(e: Expense, size: Int = 44) {
+fun Thumb(e: Expense, size: Int = 44, dark: Boolean = false) {
     val cat = Category.of(e.category)
     Box(
-        Modifier.size(size.dp).background(CardColor).border(2.dp, Ink),
+        Modifier.size(size.dp).clip(RoundedCornerShape(14.dp)).background(if (dark) DeckChip else CardColor),
         contentAlignment = Alignment.Center,
     ) {
         if (e.imagePath != null) {
@@ -261,10 +261,10 @@ fun Thumb(e: Expense, size: Int = 44) {
             )
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(3.dp).size(10.dp)
-                    .background(cat.color).border(1.5.dp, Ink)
+                    .clip(CircleShape).background(cat.color).border(1.5.dp, if (dark) Deck else BgColor, CircleShape)
             )
         } else {
-            Icon(cat.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
+            Icon(cat.icon, contentDescription = null, tint = cat.color, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -278,8 +278,12 @@ fun ExpenseRow(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     showDate: Boolean = false,
+    dark: Boolean = false,
 ) {
     val cat = Category.of(e.category)
+    val fg = if (dark) OnDeck else TextColor
+    val sub = if (dark) OnDeckMuted else MutedColor
+    val rowBg = if (dark) Deck else BgColor
     val latestDelete by rememberUpdatedState(onDelete)
     val swipe = rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
@@ -310,49 +314,49 @@ fun ExpenseRow(
             },
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 68.dp).background(BgColor)
-                    .clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().heightIn(min = 68.dp).background(rowBg)
+                    .clickable(onClick = onClick).padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Thumb(e, 40)
+                Thumb(e, 42, dark)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        e.note.ifBlank { cat.label }, color = TextColor, fontSize = 16.sp,
-                        fontFamily = Display, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        e.note.ifBlank { cat.label }, color = fg, fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    val sub = if (showDate) epochToDate(e.epochDay).shortLabel() else timeOf(e.createdAt)
-                    Text("${cat.label.uppercase()} · $sub", color = MutedColor, fontSize = 11.sp, fontFamily = LabelFont, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                    val subText = if (showDate) epochToDate(e.epochDay).shortLabel() else timeOf(e.createdAt)
+                    Text("${cat.label}, $subText", color = sub, fontSize = 12.sp, maxLines = 1)
                 }
                 Text(
-                    numberText(money(e.amountSatang)), color = TextColor, fontSize = 17.sp,
-                    fontFamily = Display, maxLines = 1, softWrap = false,
+                    numberText(money(e.amountSatang)), color = fg, fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
                 )
             }
         }
-        HorizontalDivider(color = Ink, thickness = 2.dp)
+        HorizontalDivider(color = if (dark) DeckLine else LineColor, thickness = 1.dp)
     }
 }
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    MonoLabel(text, modifier, size = 12)
+    Text(text, color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 }
 
 @Composable
-fun EmptyState(text: String, modifier: Modifier = Modifier) {
+fun EmptyState(text: String, modifier: Modifier = Modifier, dark: Boolean = false) {
     Column(
         modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(56.dp).border(2.dp, Ink),
+            Modifier.size(56.dp).clip(CircleShape).background(if (dark) DeckChip else CardColor),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null, tint = DimColor)
+            Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null, tint = if (dark) OnDeckMuted else DimColor)
         }
-        Text(text, color = MutedColor, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(text, color = if (dark) OnDeckMuted else MutedColor, fontSize = 14.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -389,18 +393,18 @@ fun CategoryCard(
 }
 
 
-/** A heavy ink rule: the poster layout's only divider. */
+/** A hairline divider. */
 @Composable
-fun Rule(thickness: Dp = 3.dp, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(thickness).background(Ink))
+fun Rule(thickness: Dp = 1.dp, modifier: Modifier = Modifier, color: Color = LineColor) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** Small capital label in the system monospace. */
+/** Small supporting text: sentence case, medium weight. */
 @Composable
 fun MonoLabel(text: String, modifier: Modifier = Modifier, color: Color = Ink, size: Int = 11) {
     Text(
-        text.uppercase(), color = color, fontFamily = LabelFont, fontWeight = FontWeight.Bold,
-        fontSize = size.sp, letterSpacing = 1.4.sp, maxLines = 1, modifier = modifier,
+        text, color = color, fontWeight = FontWeight.Medium,
+        fontSize = (size + 2).sp, maxLines = 1, modifier = modifier,
     )
 }
 

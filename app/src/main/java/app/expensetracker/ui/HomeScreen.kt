@@ -227,10 +227,10 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             SnackbarHost(snackbar) { data ->
                 Snackbar(
                     data,
-                    containerColor = Ink,
-                    contentColor = BgColor,
+                    containerColor = DeckChip,
+                    contentColor = OnDeck,
                     actionColor = Accent,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
@@ -306,24 +306,24 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     }
 }
 
-/** Top bar on the wallet colour: wallet, Day/Month, settings. The big number below continues the same colour. */
+/** Top bar on the pale hero: wallet, Day/Month, settings. */
 @Composable
 internal fun Header(tab: Tab, wallet: Currency, onWallet: () -> Unit, onTab: (Tab) -> Unit, onSettings: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(wallet.accent).statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp),
+        Modifier.fillMaxWidth().background(BgColor).statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProfileChip(wallet, onWallet)
         Spacer(Modifier.weight(1f))
-        Row(Modifier.border(2.dp, Ink)) {
+        Row(Modifier.clip(CircleShape).background(ToggleColor).padding(3.dp)) {
             Tab.entries.forEach { t ->
                 val on = t == tab
                 Box(
-                    Modifier.heightIn(min = 44.dp).background(if (on) Ink else Color.Transparent)
-                        .bouncyClick { onTab(t) }.padding(horizontal = 14.dp)
+                    Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (on) Ink else Color.Transparent)
+                        .bouncyClick { onTab(t) }.padding(horizontal = 16.dp)
                         .semantics { contentDescription = if (t == Tab.DAY) "Day view" else "Month view"; selected = on },
                     contentAlignment = Alignment.Center,
-                ) { MonoLabel(if (t == Tab.DAY) "Day" else "Month", color = if (on) wallet.accent else Ink, size = 12) }
+                ) { Text(if (t == Tab.DAY) "Day" else "Month", color = if (on) OnDeck else Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
             }
         }
         Spacer(Modifier.width(4.dp))
@@ -333,35 +333,39 @@ internal fun Header(tab: Tab, wallet: Currency, onWallet: () -> Unit, onTab: (Ta
     }
 }
 
-/** Bottom bar: type it, pick a picture, or snap a receipt. */
+/** Bottom buttons over the deck: type it, pick a picture, or snap a receipt. */
 @Composable
 internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () -> Unit, onManual: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(BgColor)) {
-        Rule()
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(IntrinsicSize.Min)) {
+    Column(
+        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Deck, Deck)))
+            .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BarCell("Type", Icons.Rounded.Edit, Modifier.weight(1f), onClick = onManual)
-            Box(Modifier.width(2.dp).fillMaxHeight().background(Ink))
             BarCell("Import", Icons.Rounded.Upload, Modifier.weight(1f), enabled = !busy, onClick = onScreenshot)
-            Box(Modifier.width(2.dp).fillMaxHeight().background(Ink))
-            BarCell("Snap", Icons.Rounded.CameraAlt, Modifier.weight(1.3f), dark = true, busy = busy, enabled = !busy, onClick = onCamera)
         }
+        Spacer(Modifier.height(10.dp))
+        BarCell("Snap a slip", Icons.Rounded.CameraAlt, Modifier.fillMaxWidth(), primary = true, busy = busy, enabled = !busy, onClick = onCamera)
     }
 }
 
 @Composable
 private fun BarCell(
-    label: String, icon: ImageVector, modifier: Modifier, dark: Boolean = false, busy: Boolean = false,
+    label: String, icon: ImageVector, modifier: Modifier, primary: Boolean = false, busy: Boolean = false,
     enabled: Boolean = true, onClick: () -> Unit,
 ) {
-    val fg = if (dark) Accent else Ink
+    val fg = if (primary) Ink else OnDeck
     Row(
-        modifier.heightIn(min = 64.dp).background(if (dark) Ink else BgColor).bouncyClick(enabled = enabled, onClick = onClick),
+        modifier.heightIn(min = if (primary) 62.dp else 52.dp)
+            .clip(RoundedCornerShape(if (primary) 20.dp else 16.dp))
+            .background(if (primary) Accent else DeckChip)
+            .bouncyClick(enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (busy) CircularProgressIndicator(color = fg, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-        else Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+        else Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(if (primary) 24.dp else 20.dp))
         Spacer(Modifier.width(8.dp))
-        MonoLabel(label, color = fg, size = 13)
+        Text(label, color = fg, fontSize = if (primary) 17.sp else 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 

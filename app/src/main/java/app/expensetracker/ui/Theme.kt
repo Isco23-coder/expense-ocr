@@ -20,16 +20,21 @@ import app.expensetracker.R
 import app.expensetracker.model.Category
 import app.expensetracker.model.Currency
 
-/** Poster Type: warm paper, one ink, heavy rules. The wallet colour fills the big block. */
-val Ink = Color(0xFF0A0A0A)
-val BgColor = Color(0xFFF4F4F0)
-val CardColor = Color(0xFFEAEAE3)
-val Card2Color = Color(0xFFDEDED6)
-val ToggleColor = Color(0xFFEAEAE3)
-val LineColor = Ink
+/** Thumb zone: a pale hero on top for reading, a navy deck below for touching. */
+val Ink = Color(0xFF101A2B)
+val BgColor = Color(0xFFDDE3EA)
+val CardColor = Color(0xFFEEF2F6)
+val Card2Color = Color(0xFFC9D2DD)
+val ToggleColor = Color(0xFFC8D0DB)
+val LineColor = Color(0xFFB4BFCC)
 val TextColor = Ink
-val MutedColor = Color(0xFF4F4F49)
-val DimColor = Color(0xFF6A6A62)
+val MutedColor = Color(0xFF4C5A72)
+val DimColor = Color(0xFF66758D)
+val Deck = Color(0xFF101A2B)
+val DeckChip = Color(0xFF1A2640)
+val DeckLine = Color(0xFF223052)
+val OnDeck = Color(0xFFE8EDF5)
+val OnDeckMuted = Color(0xFF8FA0BD)
 val Lime = Color(0xFFC6F36B)
 val Amber = Color(0xFFFFB547)
 /** The wallet's colour: lime for Baht, amber for Kyat. Everything that was lime follows it. */
@@ -39,10 +44,21 @@ val Danger = Color(0xFFB3261E)
 val Warn = Color(0xFF8A4B00)
 val Good = Color(0xFF0B6B58)
 
-/** Heavy display face for the big numbers and headlines. */
-val Display = FontFamily(Font(R.font.archivo_black, FontWeight.Normal), Font(R.font.archivo_black, FontWeight.Bold), Font(R.font.archivo_black, FontWeight.Black))
-/** Small capital labels. */
-val LabelFont = FontFamily.Monospace
+/** Lexend: wide, even letters that stay easy to read at a glance. */
+val Lexend = FontFamily(
+    Font(R.font.lexend_regular, FontWeight.Normal),
+    Font(R.font.lexend_medium, FontWeight.Medium),
+    Font(R.font.lexend_medium, FontWeight.SemiBold),
+    Font(R.font.lexend_bold, FontWeight.Bold),
+    Font(R.font.lexend_bold, FontWeight.ExtraBold),
+)
+/** Big numbers and headlines. */
+val Display = FontFamily(
+    Font(R.font.lexend_bold, FontWeight.Normal),
+    Font(R.font.lexend_bold, FontWeight.Medium),
+    Font(R.font.lexend_bold, FontWeight.Bold),
+)
+val LabelFont = Lexend
 
 /** Digits and ฿ amounts: fixed-width figures so columns of money line up. */
 val NumFont = FontFamily(
@@ -96,6 +112,7 @@ fun ExpenseTheme(content: @Composable () -> Unit) {
             outlineVariant = LineColor,
             error = Danger,
         ),
-        content = content,
-    )
+    ) {
+        androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily = Lexend), content)
+    }
 }

@@ -61,15 +61,11 @@ class ScreenshotTest {
         // Entrance animations start finished in inspection mode (see rememberEntrance).
         CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
             Box(Modifier.fillMaxSize().background(BgColor)) {
-                Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
+                Column(Modifier.fillMaxSize()) {
                     Header(tab = tab, wallet = Money.currency, onWallet = {}, onTab = {}, onSettings = {})
                     Box(Modifier.weight(1f)) { content() }
                 }
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, BgColor.copy(alpha = 0.92f), BgColor)))
-                )
-                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)) {
+                Box(Modifier.align(Alignment.BottomCenter)) {
                     ActionPill(busy = false, onScreenshot = {}, onCamera = {}, onManual = {})
                 }
             }
