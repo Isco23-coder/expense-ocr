@@ -1,8 +1,8 @@
 {
-  "versionCode": 20,
-  "versionName": "1.8.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.8.0.apk",
-  "sha256": "20bfb59199346ade8f1b3c23fb7460a3ad167e7aa67f1e32af8a117bc99b7ae5",
-  "size": 21774822,
-  "notes": ["New look: paper and ink, with the wallet colour on the big total", "Month tab shows the total by week", "Wallet chooser, switcher and Settings redrawn to match", "Bottom bar: Type, Import, Snap"]
+  "versionCode": 21,
+  "versionName": "1.9.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.9.0.apk",
+  "sha256": "b9c8c1bef2a98bbc4a11920d37dcb1363c9d3493810746f04a19282c57e41b30",
+  "size": 21801766,
+  "notes": ["New look: reading area on top, everything you tap at thumb height", "Day picker, Type, Import and Snap a slip sit at the bottom", "Month view shows where it went by category, then day by day"]
 }
