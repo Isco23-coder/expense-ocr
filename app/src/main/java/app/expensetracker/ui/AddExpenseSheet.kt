@@ -1,5 +1,6 @@
 package app.expensetracker.ui
 
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -110,15 +111,16 @@ fun AddExpenseSheet(
     }
     val batch = total > 1
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Accent, unfocusedBorderColor = LineColor,
-        focusedLabelColor = Accent, cursorColor = Accent,
+        focusedBorderColor = Ink, unfocusedBorderColor = LineColor,
+        focusedLabelColor = Ink, cursorColor = Ink,
         focusedTextColor = TextColor, unfocusedTextColor = TextColor,
     )
 
     ModalBottomSheet(
         onDismissRequest = onCancel,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = CardColor,
+        containerColor = BgColor,
+        shape = RectangleShape,
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -129,8 +131,8 @@ fun AddExpenseSheet(
                 if (batch) {
                     Text(
                         "$position / $total",
-                        color = BgColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(CircleShape).background(Accent).padding(horizontal = 10.dp, vertical = 4.dp),
+                        color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RectangleShape).background(Accent).padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                     TextButton(onClick = onSkip) { Text("Skip", color = MutedColor) }
                 }
@@ -141,24 +143,24 @@ fun AddExpenseSheet(
 
             if (prefill != null) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Card2Color).padding(12.dp),
+                    Modifier.fillMaxWidth().clip(RectangleShape).background(Card2Color).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Text("From a ${prefill.source} notification — check and save", color = TextColor, fontSize = 13.sp)
                 }
             }
 
             if (imagePath != null) {
-                Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(20.dp)).background(Card2Color)) {
+                Box(Modifier.fillMaxWidth().height(190.dp).clip(RectangleShape).background(Card2Color)) {
                     AsyncImage(File(imagePath), contentDescription = "Receipt", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     androidx.compose.animation.AnimatedVisibility(found, enter = fadeIn() + scaleIn(), modifier = Modifier.align(Alignment.TopStart).padding(10.dp)) {
                         Row(
-                            Modifier.clip(CircleShape).background(BgColor.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                            Modifier.clip(RectangleShape).background(BgColor.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Amount found — check it", color = TextColor, fontSize = 12.sp)
                         }
@@ -183,14 +185,14 @@ fun AddExpenseSheet(
             }
 
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Card2Color)
+                Modifier.fillMaxWidth().clip(RectangleShape).background(Card2Color)
                     .bouncyClick { datePicker = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = Accent)
+                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = Ink)
                 Spacer(Modifier.width(12.dp))
                 Text(date.fullLabel(), color = TextColor, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text("Change", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Change", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
 
             Text("Category", color = MutedColor, fontSize = 13.sp)
@@ -210,8 +212,8 @@ fun AddExpenseSheet(
             Button(
                 onClick = { satang?.let { onSave(it, category, date, note.trim()) } },
                 enabled = satang != null && satang > 0,
-                shape = RoundedCornerShape(27.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = BgColor, disabledContainerColor = Card2Color),
+                shape = RectangleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink, disabledContainerColor = Card2Color),
                 modifier = Modifier.fillMaxWidth().height(54.dp),
             ) {
                 Text(
@@ -226,7 +228,7 @@ fun AddExpenseSheet(
             if (lookalike != null) {
                 OutlinedButton(
                     onClick = onSkip,
-                    shape = RoundedCornerShape(27.dp),
+                    shape = RectangleShape,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TextColor),
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) { Text(if (imagePath != null) "It's a duplicate — don't add" else "Don't add", fontWeight = FontWeight.Medium) }
@@ -242,8 +244,8 @@ fun AddExpenseSheet(
 private fun DuplicateWarning(e: Expense) {
     val cat = Category.of(e.category)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Warn.copy(alpha = 0.12f))
-            .border(1.dp, Warn.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RectangleShape).background(Warn.copy(alpha = 0.12f))
+            .border(1.dp, Warn.copy(alpha = 0.5f), RectangleShape).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Thumb(e, size = 40)
@@ -268,7 +270,7 @@ private fun CategoryChip(c: Category, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) c.color.copy(alpha = 0.18f) else Card2Color, label = "chipBg")
     val border by animateColorAsState(if (selected) c.color else Color.Transparent, label = "chipBorder")
     Row(
-        Modifier.clip(RoundedCornerShape(20.dp)).background(bg).border(1.5.dp, border, RoundedCornerShape(20.dp))
+        Modifier.clip(RectangleShape).background(bg).border(1.5.dp, border, RectangleShape)
             .bouncyClick(onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -294,7 +296,7 @@ fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) ->
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                 onDismiss()
-            }) { Text("OK", color = Accent) }
+            }) { Text("OK", color = Ink) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = MutedColor) } },
     ) {
@@ -308,13 +310,13 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
     val cat = Category.of(e.category)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardColor).padding(16.dp),
+            Modifier.padding(20.dp).fillMaxWidth().clip(RectangleShape).background(CardColor).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (e.imagePath != null) {
                 AsyncImage(
                     File(e.imagePath), contentDescription = "Receipt", contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(12.dp)).background(BgColor),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RectangleShape).background(BgColor),
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -323,7 +325,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                     Text(epochToDate(e.epochDay).fullLabel(), color = MutedColor, fontSize = 13.sp)
                 }
                 Row(
-                    Modifier.clip(CircleShape).background(cat.color.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.clip(RectangleShape).background(cat.color.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(cat.icon, contentDescription = null, tint = cat.color, modifier = Modifier.size(16.dp))
@@ -335,7 +337,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = onDelete,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RectangleShape,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Danger),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) {
@@ -345,8 +347,8 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                 }
                 Button(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = BgColor),
+                    shape = RectangleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Close", fontWeight = FontWeight.SemiBold) }
             }

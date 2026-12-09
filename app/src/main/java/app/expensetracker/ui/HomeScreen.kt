@@ -1,5 +1,15 @@
 package app.expensetracker.ui
 
+import androidx.compose.foundation.layout.heightIn
+import app.expensetracker.model.Currency
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -152,90 +162,78 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     }
 
     Box(Modifier.fillMaxSize().background(BgColor)) {
-        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().statusBarsPadding()) {
-            Row(Modifier.padding(start = 20.dp, top = 10.dp)) { ProfileChip(vm.profile) { wallets = true } }
+        Column(Modifier.fillMaxSize()) {
             Header(
-                tab = vm.tab,
-                title = if (vm.tab == Tab.DAY) YearMonth.from(vm.selectedDate).title() else vm.month.title(),
-                onTitleClick = { jumpPicker = true },
-                onTab = vm::showTab,
-                onSettings = { settings = true; vm.refreshStorage() },
+                tab = vm.tab, wallet = vm.profile, onWallet = { wallets = true },
+                onTab = vm::showTab, onSettings = { settings = true; vm.refreshStorage() },
             )
-            val showUpdate = vm.update is UpdateState.Available || vm.update is UpdateState.Downloading || vm.update is UpdateState.Ready
-            AnimatedVisibility(
-                showUpdate,
-                enter = expandVertically(spring(dampingRatio = 0.8f)) + fadeIn() + slideInVertically { -it / 2 },
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                UpdateBanner(
-                    vm.update, vm.downloadProgress,
-                    onUpdate = vm::downloadUpdate,
-                    onInstall = { (vm.update as? UpdateState.Ready)?.let { install(it.apk) } },
-                    onClose = vm::dismissUpdate,
-                )
-            }
-            AnimatedVisibility(
-                pending.isNotEmpty() && vm.draft == null,
-                enter = expandVertically(spring(dampingRatio = 0.8f)) + fadeIn() + slideInVertically { -it / 2 },
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                PendingBanner(pending, onReview = vm::reviewPending)
-            }
-            AnimatedContent(
-                targetState = vm.tab,
-                modifier = Modifier.weight(1f),
-                transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it * dir / 3 } +
-                        fadeIn(tween(260, delayMillis = 60)) +
-                        scaleIn(tween(320), initialScale = 0.96f)) togetherWith
-                        (slideOutHorizontally(tween(260)) { -it * dir / 4 } +
-                            fadeOut(tween(160)) +
-                            scaleOut(tween(260), targetScale = 0.96f)) using
-                        SizeTransform(clip = false)
-                },
-                label = "tab",
-            ) { t ->
-                when (t) {
-                    Tab.DAY -> DayScreen(
-                        all = all,
-                        date = vm.selectedDate,
-                        onSelectDate = vm::selectDate,
-                        onOpenMonth = { vm.showTab(Tab.MONTH) },
-                        onOpen = { viewing = it },
-                        onDelete = delete,
+            Column(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().align(Alignment.CenterHorizontally)) {
+                val showUpdate = vm.update is UpdateState.Available || vm.update is UpdateState.Downloading || vm.update is UpdateState.Ready
+                AnimatedVisibility(
+                    showUpdate,
+                    enter = expandVertically(spring(dampingRatio = 0.8f)) + fadeIn() + slideInVertically { -it / 2 },
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    UpdateBanner(
+                        vm.update, vm.downloadProgress,
+                        onUpdate = vm::downloadUpdate,
+                        onInstall = { (vm.update as? UpdateState.Ready)?.let { install(it.apk) } },
+                        onClose = vm::dismissUpdate,
                     )
-                    Tab.MONTH -> MonthScreen(
-                        all = all,
-                        month = vm.month,
-                        onShift = vm::shiftMonth,
-                        onOpenDay = vm::openDay,
-                        onOpen = { viewing = it },
-                        onDelete = delete,
-                    )
+                }
+                AnimatedVisibility(
+                    pending.isNotEmpty() && vm.draft == null,
+                    enter = expandVertically(spring(dampingRatio = 0.8f)) + fadeIn() + slideInVertically { -it / 2 },
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    PendingBanner(pending, onReview = vm::reviewPending)
+                }
+                AnimatedContent(
+                    targetState = vm.tab,
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it * dir / 3 } +
+                            fadeIn(tween(260, delayMillis = 60))) togetherWith
+                            (slideOutHorizontally(tween(260)) { -it * dir / 4 } + fadeOut(tween(160))) using
+                            SizeTransform(clip = false)
+                    },
+                    label = "tab",
+                ) { t ->
+                    when (t) {
+                        Tab.DAY -> DayScreen(
+                            all = all,
+                            date = vm.selectedDate,
+                            onSelectDate = vm::selectDate,
+                            onOpenMonth = { vm.showTab(Tab.MONTH) },
+                            onOpen = { viewing = it },
+                            onDelete = delete,
+                            onPickDate = { jumpPicker = true },
+                        )
+                        Tab.MONTH -> MonthScreen(
+                            all = all,
+                            month = vm.month,
+                            onShift = vm::shiftMonth,
+                            onOpenDay = vm::openDay,
+                            onOpen = { viewing = it },
+                            onDelete = delete,
+                        )
+                    }
                 }
             }
         }
 
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, BgColor.copy(alpha = 0.92f), BgColor)))
-        )
-        Column(
-            Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).navigationBarsPadding().padding(bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             SnackbarHost(snackbar) { data ->
                 Snackbar(
                     data,
-                    containerColor = Card2Color,
-                    contentColor = TextColor,
+                    containerColor = Ink,
+                    contentColor = BgColor,
                     actionColor = Accent,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    shape = RectangleShape,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
-            Spacer(Modifier.height(8.dp))
             ActionPill(
                 busy = vm.importing,
                 onScreenshot = {
@@ -308,118 +306,62 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     }
 }
 
+/** Top bar on the wallet colour: wallet, Day/Month, settings. The big number below continues the same colour. */
 @Composable
-internal fun Header(tab: Tab, title: String, onTitleClick: () -> Unit, onTab: (Tab) -> Unit, onSettings: () -> Unit) {
-    // The big title and the switch must share one line, so they grow with system text only a little.
-    val base = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = minOf(base.fontScale, 1.1f))) {
+internal fun Header(tab: Tab, wallet: Currency, onWallet: () -> Unit, onTab: (Tab) -> Unit, onSettings: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
+        Modifier.fillMaxWidth().background(wallet.accent).statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).bouncyClick(onClick = onTitleClick)) {
-            Text(LocalDate.now().longLabel(), color = MutedColor, fontSize = 13.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedContent(
-                    title,
-                    transitionSpec = {
-                        (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
-                    },
-                    label = "title",
-                ) {
-                    Text(it, color = TextColor, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, maxLines = 1, softWrap = false)
-                }
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Pick a date", tint = MutedColor, modifier = Modifier.size(20.dp))
-            }
-        }
-        SettingsButton(onSettings)
-        Spacer(Modifier.width(6.dp))
-        TabToggle(tab, onTab)
-    }
-    }
-}
-
-/** Gear that spins a little each time it's tapped. */
-@Composable
-private fun SettingsButton(onClick: () -> Unit) {
-    var turns by remember { mutableIntStateOf(0) }
-    val angle by animateFloatAsState(turns * 120f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow), label = "gear")
-    Box(
-        Modifier.size(44.dp).clip(CircleShape).background(ToggleColor)
-            .bouncyClick { turns++; onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Rounded.Settings, contentDescription = "Settings", tint = MutedColor,
-            modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = angle },
-        )
-    }
-}
-
-/** Day / Month switch with a lime pill that springs between the two. */
-@Composable
-private fun TabToggle(tab: Tab, onTab: (Tab) -> Unit) {
-    val w = 60.dp
-    val x by animateDpAsState(
-        if (tab == Tab.DAY) 0.dp else w,
-        spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-        label = "indicator",
-    )
-    Box(Modifier.clip(CircleShape).background(ToggleColor).padding(4.dp)) {
-        Box(Modifier.offset(x = x).size(w, 38.dp).clip(CircleShape).background(TextColor))
-        Row {
+        ProfileChip(wallet, onWallet)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.border(2.dp, Ink)) {
             Tab.entries.forEach { t ->
-                val color by animateColorAsState(if (t == tab) BgColor else MutedColor, label = "tabText")
+                val on = t == tab
                 Box(
-                    Modifier.size(w, 38.dp).clip(CircleShape).bouncyClick { onTab(t) },
+                    Modifier.heightIn(min = 44.dp).background(if (on) Ink else Color.Transparent)
+                        .bouncyClick { onTab(t) }.padding(horizontal = 14.dp)
+                        .semantics { contentDescription = if (t == Tab.DAY) "Day view" else "Month view"; selected = on },
                     contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (t == Tab.DAY) "Day" else "Month",
-                        color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                ) { MonoLabel(if (t == Tab.DAY) "Day" else "Month", color = if (on) wallet.accent else Ink, size = 12) }
             }
+        }
+        Spacer(Modifier.width(4.dp))
+        Box(Modifier.size(48.dp).bouncyClick(onClick = onSettings), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Ink, modifier = Modifier.size(24.dp))
         }
     }
 }
 
+/** Bottom bar: type it, pick a picture, or snap a receipt. */
 @Composable
 internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () -> Unit, onManual: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(BgColor)) {
+        Rule()
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(IntrinsicSize.Min)) {
+            BarCell("Type", Icons.Rounded.Edit, Modifier.weight(1f), onClick = onManual)
+            Box(Modifier.width(2.dp).fillMaxHeight().background(Ink))
+            BarCell("Import", Icons.Rounded.Upload, Modifier.weight(1f), enabled = !busy, onClick = onScreenshot)
+            Box(Modifier.width(2.dp).fillMaxHeight().background(Ink))
+            BarCell("Snap", Icons.Rounded.CameraAlt, Modifier.weight(1.3f), dark = true, busy = busy, enabled = !busy, onClick = onCamera)
+        }
+    }
+}
+
+@Composable
+private fun BarCell(
+    label: String, icon: ImageVector, modifier: Modifier, dark: Boolean = false, busy: Boolean = false,
+    enabled: Boolean = true, onClick: () -> Unit,
+) {
+    val fg = if (dark) Accent else Ink
     Row(
-        Modifier.clip(RoundedCornerShape(34.dp)).background(Card2Color).padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier.heightIn(min = 64.dp).background(if (dark) Ink else BgColor).bouncyClick(enabled = enabled, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        Box(
-            Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).bouncyClick(onClick = onManual),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Edit, contentDescription = "Add without a picture", tint = MutedColor, modifier = Modifier.size(20.dp))
-        }
-        Row(
-            Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).bouncyClick(enabled = !busy, onClick = onScreenshot)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Upload, contentDescription = null, tint = TextColor, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Screenshot", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
-        Row(
-            Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).background(Accent)
-                .bouncyClick(enabled = !busy, onClick = onCamera).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AnimatedVisibility(busy) {
-                CircularProgressIndicator(color = BgColor, strokeWidth = 2.dp, modifier = Modifier.size(18.dp).padding(end = 2.dp))
-            }
-            AnimatedVisibility(!busy) {
-                Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = BgColor, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(8.dp))
-            Text("Camera", color = BgColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        }
+        if (busy) CircularProgressIndicator(color = fg, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+        else Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        MonoLabel(label, color = fg, size = 13)
     }
 }
 

@@ -62,8 +62,7 @@ class ScreenshotTest {
         CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
             Box(Modifier.fillMaxSize().background(BgColor)) {
                 Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
-                    Row(Modifier.padding(start = 20.dp, top = 10.dp)) { ProfileChip(Money.currency) {} }
-                    Header(tab = tab, title = title, onTitleClick = {}, onTab = {}, onSettings = {})
+                    Header(tab = tab, wallet = Money.currency, onWallet = {}, onTab = {}, onSettings = {})
                     Box(Modifier.weight(1f)) { content() }
                 }
                 Box(

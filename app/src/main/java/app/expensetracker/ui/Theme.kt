@@ -9,7 +9,7 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -20,22 +20,29 @@ import app.expensetracker.R
 import app.expensetracker.model.Category
 import app.expensetracker.model.Currency
 
-val BgColor = Color(0xFF0E1013)
-val CardColor = Color(0xFF171A1E)
-val Card2Color = Color(0xFF20242A)
-val ToggleColor = Color(0xFF171A1E)
-val LineColor = Color(0xFF22262C)
-val TextColor = Color(0xFFF2F3F5)
-val MutedColor = Color(0xFFA3A9B3)
-val DimColor = Color(0xFF8A909A)
+/** Poster Type: warm paper, one ink, heavy rules. The wallet colour fills the big block. */
+val Ink = Color(0xFF0A0A0A)
+val BgColor = Color(0xFFF4F4F0)
+val CardColor = Color(0xFFEAEAE3)
+val Card2Color = Color(0xFFDEDED6)
+val ToggleColor = Color(0xFFEAEAE3)
+val LineColor = Ink
+val TextColor = Ink
+val MutedColor = Color(0xFF4F4F49)
+val DimColor = Color(0xFF6A6A62)
 val Lime = Color(0xFFC6F36B)
 val Amber = Color(0xFFFFB547)
 /** The wallet's colour: lime for Baht, amber for Kyat. Everything that was lime follows it. */
 val Accent: Color get() = Money.currency.accent
 val Currency.accent: Color get() = if (this == Currency.MMK) Amber else Lime
-val Danger = Color(0xFFFF8A7A)
-val Warn = Color(0xFFFFC65C)
-val Good = Color(0xFF6FD6C4)
+val Danger = Color(0xFFB3261E)
+val Warn = Color(0xFF8A4B00)
+val Good = Color(0xFF0B6B58)
+
+/** Heavy display face for the big numbers and headlines. */
+val Display = FontFamily(Font(R.font.archivo_black, FontWeight.Normal), Font(R.font.archivo_black, FontWeight.Bold), Font(R.font.archivo_black, FontWeight.Black))
+/** Small capital labels. */
+val LabelFont = FontFamily.Monospace
 
 /** Digits and ฿ amounts: fixed-width figures so columns of money line up. */
 val NumFont = FontFamily(
@@ -70,11 +77,11 @@ val Category.icon: ImageVector
 @Composable
 fun ExpenseTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = lightColorScheme(
             primary = Accent,
-            onPrimary = BgColor,
+            onPrimary = Ink,
             secondary = Accent,
-            onSecondary = BgColor,
+            onSecondary = Ink,
             background = BgColor,
             onBackground = TextColor,
             surface = CardColor,

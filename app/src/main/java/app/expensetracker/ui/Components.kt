@@ -1,5 +1,9 @@
 package app.expensetracker.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -88,11 +92,7 @@ import kotlin.math.max
 data class Slice(val category: Category, val value: Long)
 
 /** A fixed-width comma leaves a hole in a number, so pull what follows it back in. */
-fun numberText(text: String): AnnotatedString = buildAnnotatedString {
-    text.forEach { ch ->
-        if (ch == ',' || ch == '.') withStyle(SpanStyle(letterSpacing = (-0.32).em)) { append(ch) } else append(ch)
-    }
-}
+fun numberText(text: String): AnnotatedString = AnnotatedString(text)
 
 /** Big-number size that steps down so long totals still fit on one line. */
 fun heroSize(satang: Long, max: Int = 44): TextUnit {
@@ -240,8 +240,8 @@ fun ProgressLine(fraction: Float, color: Color, modifier: Modifier = Modifier) {
     val still = LocalInspectionMode.current
     val anim = remember { Animatable(if (still) fraction else 0f) }
     LaunchedEffect(fraction) { anim.animateTo(fraction, tween(750, easing = FastOutSlowInEasing)) }
-    Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Card2Color)) {
-        Box(Modifier.fillMaxWidth(anim.value.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(color))
+    Box(modifier.fillMaxWidth().height(5.dp).background(Card2Color)) {
+        Box(Modifier.fillMaxWidth(anim.value.coerceIn(0f, 1f)).height(5.dp).background(color))
     }
 }
 
@@ -249,7 +249,7 @@ fun ProgressLine(fraction: Float, color: Color, modifier: Modifier = Modifier) {
 fun Thumb(e: Expense, size: Int = 44) {
     val cat = Category.of(e.category)
     Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(Card2Color),
+        Modifier.size(size.dp).background(CardColor).border(2.dp, Ink),
         contentAlignment = Alignment.Center,
     ) {
         if (e.imagePath != null) {
@@ -261,10 +261,10 @@ fun Thumb(e: Expense, size: Int = 44) {
             )
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(3.dp).size(10.dp)
-                    .clip(CircleShape).background(cat.color).border(1.5.dp, BgColor, CircleShape)
+                    .background(cat.color).border(1.5.dp, Ink)
             )
         } else {
-            Icon(cat.icon, contentDescription = null, tint = cat.color, modifier = Modifier.size(20.dp))
+            Icon(cat.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -297,21 +297,21 @@ fun ExpenseRow(
                 val armed = swipe.targetValue == SwipeToDismissBoxValue.EndToStart
                 val iconScale by animateFloatAsState(if (armed) 1.25f else 0.8f + p * 0.4f, spring(dampingRatio = 0.4f), label = "bin")
                 Box(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                        .background(Danger.copy(alpha = (0.15f + p * 0.6f).coerceAtMost(0.75f)))
+                    Modifier.fillMaxSize()
+                        .background(Danger.copy(alpha = (0.2f + p * 0.8f).coerceAtMost(1f)))
                         .padding(end = 22.dp),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     Icon(
-                        Icons.Rounded.DeleteOutline, contentDescription = null, tint = TextColor,
+                        Icons.Rounded.DeleteOutline, contentDescription = null, tint = Color.White,
                         modifier = Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale; rotationZ = p * -18f },
                     )
                 }
             },
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(BgColor)
-                    .clickable(onClick = onClick),
+                Modifier.fillMaxWidth().heightIn(min = 68.dp).background(BgColor)
+                    .clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumb(e, 40)
@@ -319,24 +319,24 @@ fun ExpenseRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         e.note.ifBlank { cat.label }, color = TextColor, fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontFamily = Display, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     val sub = if (showDate) epochToDate(e.epochDay).shortLabel() else timeOf(e.createdAt)
-                    Text("${cat.label} · $sub", color = MutedColor, fontSize = 13.sp, maxLines = 1)
+                    Text("${cat.label.uppercase()} · $sub", color = MutedColor, fontSize = 11.sp, fontFamily = LabelFont, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
                 }
                 Text(
-                    numberText(money(e.amountSatang)), color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                    fontFamily = NumFont, maxLines = 1, softWrap = false,
+                    numberText(money(e.amountSatang)), color = TextColor, fontSize = 17.sp,
+                    fontFamily = Display, maxLines = 1, softWrap = false,
                 )
             }
         }
-        HorizontalDivider(color = LineColor, thickness = 1.dp)
+        HorizontalDivider(color = Ink, thickness = 2.dp)
     }
 }
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
+    MonoLabel(text, modifier, size = 12)
 }
 
 @Composable
@@ -347,7 +347,7 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.floating().size(56.dp).clip(CircleShape).background(CardColor),
+            Modifier.size(56.dp).border(2.dp, Ink),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.AutoMirrored.Rounded.ReceiptLong, contentDescription = null, tint = DimColor)
@@ -365,27 +365,63 @@ fun CategoryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val border by animateColorAsState(if (selected) slice.category.color else Color.Transparent, label = "border")
-    val bg by animateColorAsState(if (selected) slice.category.color.copy(alpha = 0.12f) else CardColor, label = "bg")
+    val bg by animateColorAsState(if (selected) slice.category.color else BgColor, label = "bg")
     Column(
         modifier
             .bouncyClick(onClick = onClick)
-            .clip(RoundedCornerShape(12.dp))
             .background(bg)
-            .border(1.5.dp, border, RoundedCornerShape(12.dp))
+            .border(2.dp, Ink)
             .heightIn(min = 44.dp)
             .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(slice.category.label, color = MutedColor, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
-            Text("${(share * 100).toInt()}%", color = MutedColor, fontSize = 12.sp, fontFamily = NumFont)
+            MonoLabel(slice.category.label, Modifier.weight(1f), size = 10)
+            Text("${(share * 100).toInt()}%", color = Ink, fontSize = 11.sp, fontFamily = NumFont)
         }
         val digits = moneyWidth(slice.value)
         Text(
             numberText(money(slice.value)), color = TextColor, fontSize = if (digits <= 7) 16.sp else if (digits <= 9) 14.sp else 12.sp,
-            fontWeight = FontWeight.Medium, fontFamily = NumFont, maxLines = 1, softWrap = false,
+            fontFamily = Display, maxLines = 1, softWrap = false,
         )
-        ProgressLine(share, slice.category.color)
+        ProgressLine(share, Ink)
+    }
+}
+
+
+/** A heavy ink rule: the poster layout's only divider. */
+@Composable
+fun Rule(thickness: Dp = 3.dp, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(thickness).background(Ink))
+}
+
+/** Small capital label in the system monospace. */
+@Composable
+fun MonoLabel(text: String, modifier: Modifier = Modifier, color: Color = Ink, size: Int = 11) {
+    Text(
+        text.uppercase(), color = color, fontFamily = LabelFont, fontWeight = FontWeight.Bold,
+        fontSize = size.sp, letterSpacing = 1.4.sp, maxLines = 1, modifier = modifier,
+    )
+}
+
+/** One line of display type, sized in a single pass so it exactly fits the width it is given. */
+@Composable
+fun FitText(
+    text: AnnotatedString,
+    maxSize: Float,
+    modifier: Modifier = Modifier,
+    color: Color = Ink,
+    minSize: Float = 18f,
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val probe = 100f
+        val style = TextStyle(fontFamily = Display, fontSize = probe.sp, letterSpacing = (-0.04).em)
+        val wide = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.coerceAtLeast(1)
+        val fit = (constraints.maxWidth.toFloat() / wide * probe * 0.97f).coerceIn(minSize, maxSize)
+        Text(
+            text, color = color, fontFamily = Display, fontSize = fit.sp, letterSpacing = (-0.04).em,
+            maxLines = 1, softWrap = false, lineHeight = (fit * 1.05f).sp,
+        )
     }
 }

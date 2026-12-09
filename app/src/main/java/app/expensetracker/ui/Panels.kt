@@ -1,5 +1,9 @@
 package app.expensetracker.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.border
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -73,11 +77,11 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
     } ?: return
     Row(
         Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)).background(Accent.copy(alpha = 0.14f)).shimmer(Accent.copy(alpha = 0.12f))
+            .background(Accent).border(2.dp, Ink)
             .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
+        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Version ${release.versionName} is ready", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -106,8 +110,8 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
                     progress = { progress }, color = Accent, trackColor = Card2Color, strokeWidth = 3.dp,
                     modifier = Modifier.padding(horizontal = 12.dp).size(26.dp),
                 )
-                UpdateState.Ready::class -> PillButton("Install", onInstall)
-                else -> PillButton("Update", onUpdate)
+                UpdateState.Ready::class -> PillButton("Install", filled = true, onClick = onInstall)
+                else -> PillButton("Update", filled = true, onClick = onUpdate)
             }
         }
         if (state !is UpdateState.Downloading) {
@@ -119,12 +123,12 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
 }
 
 @Composable
-private fun PillButton(text: String, onClick: () -> Unit) {
-    Text(
-        text, color = BgColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape).background(Accent).bouncyClick(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+private fun PillButton(text: String, filled: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 44.dp).background(if (filled) Ink else Color.Transparent).border(2.dp, Ink)
+            .bouncyClick(onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { MonoLabel(text, color = if (filled) Accent else Ink, size = 12) }
 }
 
 /** "3 payments caught from K PLUS" card with a pulsing dot. */
@@ -134,7 +138,7 @@ fun PendingBanner(items: List<Pending>, onReview: () -> Unit) {
     val total = items.sumOf { it.amountSatang }
     Row(
         Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)).background(CardColor).bouncyClick(onClick = onReview)
+            .background(CardColor).border(2.dp, Ink).bouncyClick(onClick = onReview)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -154,7 +158,7 @@ fun PendingBanner(items: List<Pending>, onReview: () -> Unit) {
                 color = MutedColor, fontSize = 12.sp, maxLines = 1,
             )
         }
-        PillButton("Review", onReview)
+        PillButton("Review", filled = true, onClick = onReview)
     }
 }
 
@@ -181,27 +185,31 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = CardColor,
+        containerColor = BgColor,
+        shape = RectangleShape,
+        dragHandle = null,
     ) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("Settings", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 28.dp)) {
+            Column(Modifier.fillMaxWidth().background(Accent).padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 22.dp)) {
+                MonoLabel("Version ${Updater.currentVersion}")
+                Spacer(Modifier.height(8.dp))
+                FitText(androidx.compose.ui.text.AnnotatedString("Settings"), maxSize = 56f, modifier = Modifier.fillMaxWidth())
+            }
+            Rule()
 
             // ---- updates ----
             SettingCard(Icons.Rounded.SystemUpdate, "App updates", "This is version ${Updater.currentVersion}") {
                 AnimatedContent(update, contentKey = { it::class }, label = "upd") { s ->
                     when (s) {
                         is UpdateState.Checking -> StatusLine("Checking…", MutedColor, busy = true)
-                        is UpdateState.UpToDate -> ActionLine("You have the newest version", Accent, "Check again", onCheckUpdate)
+                        is UpdateState.UpToDate -> ActionLine("You have the newest version", Ink, "Check again", onCheckUpdate)
                         is UpdateState.Failed -> ActionLine(s.message, Danger, "Try again", onCheckUpdate)
                         is UpdateState.Available -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ActionLine("Version ${s.release.versionName} is available", Accent, "Update", onUpdate)
+                            ActionLine("Version ${s.release.versionName} is available", Ink, "Update", onUpdate)
                             s.release.notes.forEach { Text("• $it", color = MutedColor, fontSize = 13.sp) }
                         }
                         is UpdateState.Downloading -> StatusLine("Downloading ${s.release.versionName}… ${(progress * 100).toInt()}%", MutedColor, busy = true)
-                        is UpdateState.Ready -> ActionLine("Downloaded — ready to install", Accent, "Install", onInstall)
+                        is UpdateState.Ready -> ActionLine("Downloaded — ready to install", Ink, "Install", onInstall)
                         UpdateState.Idle -> ActionLine("Updates are checked when the app opens", MutedColor, "Check now", onCheckUpdate)
                     }
                 }
@@ -219,7 +227,7 @@ fun SettingsSheet(
                     }
                     Spacer(Modifier.width(6.dp))
                     AnimatedContent(listening, label = "on") { on ->
-                        Text(if (on) "On" else "Off", color = if (on) Accent else MutedColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (on) "On" else "Off", color = if (on) Ink else MutedColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.weight(1f))
                     PillButton(if (listening) "Settings" else "Turn on") {
@@ -232,7 +240,7 @@ fun SettingsSheet(
                         color = MutedColor, fontSize = 12.sp,
                     )
                     Text(
-                        "Open App info", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        "Open App info", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).bouncyClick {
                             context.startActivity(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
@@ -248,8 +256,8 @@ fun SettingsSheet(
                 "One zip with every expense of both wallets and all receipt pictures. Save it to Drive or send it to yourself. Restoring only adds what is missing.",
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Back up", onBackup)
-                    PillButton("Restore", onRestore)
+                    PillButton("Back up", filled = true, onClick = onBackup)
+                    PillButton("Restore", onClick = onRestore)
                 }
             }
 
@@ -258,7 +266,7 @@ fun SettingsSheet(
                 Icons.Rounded.Receipt, "Scanner",
                 "If a slip is read wrongly, copy what the scanner read from the last picture and send it to the developer. It stays on this phone until you send it.",
             ) {
-                PillButton("Copy last scan", onCopyScan)
+                PillButton("Copy last scan", onClick = onCopyScan)
             }
 
             // ---- storage ----
@@ -277,21 +285,13 @@ fun SettingsSheet(
 
 @Composable
 private fun SettingCard(icon: ImageVector, title: String, sub: String, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card2Color).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(BgColor), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(sub, color = MutedColor, fontSize = 12.sp)
-            }
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, color = TextColor, fontFamily = Display, fontSize = 20.sp, letterSpacing = (-0.4).sp)
+            Text(sub, color = MutedColor, fontSize = 13.sp, lineHeight = 18.sp)
+            content()
         }
-        content()
+        Rule(2.dp)
     }
 }
 
@@ -299,7 +299,7 @@ private fun SettingCard(icon: ImageVector, title: String, sub: String, content: 
 private fun StatusLine(text: String, color: Color, busy: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
         if (busy) {
-            CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            CircularProgressIndicator(color = Ink, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(10.dp))
         }
         Text(text, color = color, fontSize = 14.sp)
@@ -311,6 +311,6 @@ private fun ActionLine(text: String, color: Color, action: String, onClick: () -
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = color, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        PillButton(action, onClick)
+        PillButton(action, onClick = onClick)
     }
 }

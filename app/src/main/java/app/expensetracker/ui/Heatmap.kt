@@ -43,17 +43,17 @@ import kotlinx.coroutines.delay
 
 /** Calendar tints, in the colour of the wallet being shown. */
 private fun heatColors(): List<Color> = if (Money.currency == Currency.MMK) listOf(
-    Color(0xFF20242A),
-    Color(0xFF3F3015),
-    Color(0xFF7A5A18),
-    Color(0xFFC48A2E),
-    Accent,
+    Color(0xFFE6E6DE),
+    Color(0xFFF8E6BF),
+    Color(0xFFFFD58A),
+    Color(0xFFFFB547),
+    Ink,
 ) else listOf(
-    Color(0xFF20242A),
-    Color(0xFF34411F),
-    Color(0xFF55712A),
-    Color(0xFF8DB443),
-    Accent,
+    Color(0xFFE6E6DE),
+    Color(0xFFE2F4B8),
+    Color(0xFFD2F58A),
+    Color(0xFFC6F36B),
+    Ink,
 )
 
 /** 0 for no spending, then 1–4 by how close the day is to the month's biggest day. */
@@ -155,15 +155,15 @@ private fun HeatCell(
     val bg by animateColorAsState(heatColors()[lvl], tween(500), label = "bg")
     val ring by animateColorAsState(
         when {
-            isSelected -> TextColor
-            isToday -> Accent
+            isSelected -> Ink
+            isToday -> Ink
             else -> Color.Transparent
         },
         label = "ring",
     )
-    val ringWidth by animateDpAsState(if (isSelected) 2.dp else 1.5.dp, label = "rw")
-    val fg = if (lvl >= 3) BgColor else TextColor
-    val shape = RoundedCornerShape(12.dp)
+    val ringWidth by animateDpAsState(if (isSelected) 3.dp else 2.dp, label = "rw")
+    val fg = if (lvl >= 4) Accent else Ink
+    val shape = androidx.compose.ui.graphics.RectangleShape
     Column(
         modifier.height(44.dp)
             .graphicsLayer {
@@ -208,11 +208,11 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
     val topName = DayOfWeek.of(top + 1).getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardColor).padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier.fillMaxWidth().border(2.dp, Ink).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("Weekly rhythm", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            MonoLabel("Weekly rhythm", Modifier.weight(1f), size = 11)
             Text("${topName}s cost most · avg ${money(avg[top])}", color = MutedColor, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -223,14 +223,13 @@ fun WeeklyRhythm(month: YearMonth, dayTotals: LongArray, daysCounted: Int, modif
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         Box(
                             Modifier.fillMaxWidth().fillMaxHeight((0.1f + 0.9f * frac) * local + 0.001f)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (w == top && avg[w] > 0) Accent else Color(0xFF2E333A))
+                                .background(if (w == top && avg[w] > 0) Ink else Card2Color)
                         )
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
                         DayOfWeek.of(w + 1).getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
-                        color = if (w == top) TextColor else DimColor, fontSize = 10.sp,
+                        color = if (w == top) Ink else MutedColor, fontSize = 10.sp,
                         fontWeight = if (w == top) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
