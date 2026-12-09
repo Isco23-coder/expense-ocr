@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
@@ -169,6 +170,7 @@ fun SettingsSheet(
     onInstall: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    onCopyScan: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -249,6 +251,14 @@ fun SettingsSheet(
                     PillButton("Back up", onBackup)
                     PillButton("Restore", onRestore)
                 }
+            }
+
+            // ---- scanner ----
+            SettingCard(
+                Icons.Rounded.Receipt, "Scanner",
+                "If a slip is read wrongly, copy what the scanner read from the last picture and send it to the developer. It stays on this phone until you send it.",
+            ) {
+                PillButton("Copy last scan", onCopyScan)
             }
 
             // ---- storage ----

@@ -1,8 +1,8 @@
 {
-  "versionCode": 18,
-  "versionName": "1.7.1",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.7.1.apk",
-  "sha256": "127f697278977c58c7bebe0de02daed43b1057abd91fdf464cd1928337cff3f9",
+  "versionCode": 19,
+  "versionName": "1.7.2",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.7.2.apk",
+  "sha256": "105a2689fb82181acaee9b412d3287ce6b95070f8878d3ce1accab2dc2224314",
   "size": 21761626,
-  "notes": ["Fixed a wrong total on payment slips: digits inside transaction IDs are no longer read as the amount", "The total is now read from the same row as \"Total amount\""]
+  "notes": ["A single picture is never dropped: the Add sheet always opens, and you type the amount if it could not be read", "Slips with no Total label now use the biggest amount on the screen", "Amounts with O for 0 or a comma for the point are read", "Settings: Copy last scan, to send me what the scanner read when a slip goes wrong"]
 }

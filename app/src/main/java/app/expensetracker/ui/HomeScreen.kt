@@ -1,6 +1,10 @@
 package app.expensetracker.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
+import app.expensetracker.ocr.ScanLog
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -282,6 +286,15 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             onInstall = { (vm.update as? UpdateState.Ready)?.let { install(it.apk) } },
             onBackup = { settings = false; vm.backup { context.startActivity(it) } },
             onRestore = { pickBackup.launch(arrayOf("*/*")) },
+            onCopyScan = {
+                val text = ScanLog.read(context)
+                if (text == null) Toast.makeText(context, "No picture has been scanned yet", Toast.LENGTH_SHORT).show()
+                else {
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                        .setPrimaryClip(ClipData.newPlainText("SlipSnap scan", text))
+                    Toast.makeText(context, "Copied. Paste it into a message.", Toast.LENGTH_SHORT).show()
+                }
+            },
             onDismiss = { settings = false },
         )
     }
