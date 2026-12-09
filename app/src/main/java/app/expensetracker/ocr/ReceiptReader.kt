@@ -66,7 +66,7 @@ object ReceiptReader {
      */
     fun parse(scan: Scan, currency: Currency = Currency.THB): Result {
         val byText = parse(scan.text, currency)
-        val onRow = amountOnRow(scan.lines, currency) ?: return byText
+        val onRow = amountOnRow(scan.lines.map { it.copy(text = fixDigits(it.text)) }, currency) ?: return byText
         return byText.copy(amountSatang = onRow, looksLikePayment = true)
     }
 
@@ -90,7 +90,25 @@ object ReceiptReader {
         return (best(strongLabel) ?: best(weakLabel))?.satang
     }
 
-    fun parse(text: String, currency: Currency = Currency.THB): Result {
+    /**
+     * Amounts in a rounded font come out of the recogniser with letters for digits: "54.OO" for
+     * "54.00", "54.0O", "1,25O.00", or a comma for the point ("54,00"). Inside something that
+     * is shaped like an amount, those letters are put back as digits.
+     */
+    internal fun fixDigits(text: String): String = amountShaped.replace(text) { m ->
+        m.value.map { c ->
+            when (c) { 'O', 'o', 'Q', 'D' -> '0'; 'I', 'l' -> '1'; else -> c }
+        }.joinToString("").let { fixed ->
+            // "54,00": a comma followed by exactly two digits at the end is the decimal point.
+            Regex("""^(\d+),(\d{2})$""").replace(fixed, "$1.$2")
+        }
+    }
+
+    // digits (with thousands commas), then a point or comma and two digit-like characters, as a whole word
+    private val amountShaped = Regex("""(?<![\w.,])\d[\d,OoQDIl]*[.,][0-9OoQDIl]{2}(?![\w])""")
+
+    fun parse(rawText: String, currency: Currency = Currency.THB): Result {
+        val text = fixDigits(rawText)
         val amount = findAmount(text, currency)
         val date = findDate(text)
         val keyed = text.lines().any { l -> hasKey(l.lowercase()) }
@@ -119,6 +137,9 @@ object ReceiptReader {
         return token.count { it.isLetter() } >= 3 && token.count { it.isDigit() } >= 3
     }
 
+    /** ฿, THB, Ks or a lone B (the usual misreading of ฿) right in front of a number. */
+    private val moneySignBefore = Regex("""(?:฿|THB|MMK|Ks\.?|(?<![A-Za-z0-9])[Bß])\s?$""", RegexOption.IGNORE_CASE)
+
     private val currencyPrefixed = Regex("""(?i)(?:THB|MMK|Ks|฿|B)[\d.,]+""")
 
     private fun numbers(line: String): List<Cand> = numRe.findAll(line).mapNotNull { m ->
@@ -130,7 +151,8 @@ object ReceiptReader {
         if (after == '-' || (before == '-' && line.getOrNull(m.range.first - 2)?.isDigit() == true)) return@mapNotNull null
         val whole = m.groupValues[1].replace(",", "").toLongOrNull() ?: return@mapNotNull null
         val cents = m.groupValues[2].removePrefix(".").toLongOrNull() ?: 0L
-        Cand(whole * 100 + cents, m.groupValues[2].isNotEmpty() || m.groupValues[1].contains(','))
+        val signed = moneySignBefore.containsMatchIn(line.substring(0, m.range.first))
+        Cand(whole * 100 + cents, m.groupValues[2].isNotEmpty() || m.groupValues[1].contains(',') || signed)
     }.toList()
 
     private fun Cand.looksLikeYear() = !formatted && satang % 100 == 0L && (satang / 100) in 1990..2600

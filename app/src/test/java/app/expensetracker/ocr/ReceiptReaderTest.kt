@@ -67,4 +67,39 @@ class ReceiptReaderTest {
 
     @Test fun currencyGluedToTheNumberStillCounts() =
         assertEquals(125_000L, ReceiptReader.parse("Total\nTHB1,250.00").amountSatang)
+
+    // A TrueMoney card payment: the amount is alone at the top, with no "Total" label anywhere.
+    private fun cardSlip(amount: String) = listOf(
+        line(amount, 415, 285, 250),
+        line("WWW.2C2P.COM*2C2P BOLT", 237, 455, 610), line("BANGKOK", 237, 520, 215), line("THA", 537, 520, 85),
+        line("Card number", 100, 665, 240), line("xxxx-8166", 797, 665, 180),
+        line("Transaction date", 100, 782, 300), line("09 Dec 2026 18:05:20", 575, 782, 405),
+        line("Transaction ID", 100, 867, 260), line("50061444318116", 673, 867, 307),
+        line("Location", 100, 985, 160), line("No data", 838, 985, 140),
+    )
+
+    private fun readCard(amount: String) = ReceiptReader.parse(scan(cardSlip(amount)))
+
+    @Test fun cardSlipAmountAloneAtTheTop() {
+        val r = readCard("฿ 54.00")
+        assertEquals(5_400L, r.amountSatang)
+        assertTrue(r.looksLikePayment)
+    }
+
+    @Test fun roundFontZerosReadAsLetters() {
+        for (shown in listOf("฿ 54.OO", "฿ 54.0O", "฿ 54.O0", "B 54.OO", "B54.OO"))
+            assertEquals(shown, 5_400L, readCard(shown).amountSatang)
+    }
+
+    @Test fun commaForThePointAndNoDecimals() {
+        for (shown in listOf("฿ 54,00", "฿ 54", "54.00", "Ɓ 54.00"))
+            assertEquals(shown, 5_400L, readCard(shown).amountSatang)
+    }
+
+    @Test fun fixDigitsLeavesOtherTextAlone() {
+        assertEquals("Order O261208193326501", ReceiptReader.fixDigits("Order O261208193326501"))
+        assertEquals("1,250 Ks", ReceiptReader.fixDigits("1,250 Ks"))
+        assertEquals("09 Dec 2026 18:05:20", ReceiptReader.fixDigits("09 Dec 2026 18:05:20"))
+        assertEquals("Total 1,250.00", ReceiptReader.fixDigits("Total 1,25O.OO"))
+    }
 }
