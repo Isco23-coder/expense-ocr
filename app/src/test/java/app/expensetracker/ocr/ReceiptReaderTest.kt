@@ -102,4 +102,25 @@ class ReceiptReaderTest {
         assertEquals("09 Dec 2026 18:05:20", ReceiptReader.fixDigits("09 Dec 2026 18:05:20"))
         assertEquals("Total 1,250.00", ReceiptReader.fixDigits("Total 1,25O.OO"))
     }
+
+    // The amount is printed in much bigger type than anything else; no label, nothing else to go on.
+    private fun big(t: String, x: Int, y: Int, w: Int = 300, h: Int = 90) = OcrLine(t, x, y - h / 2, x + w, y + h / 2)
+
+    @Test fun biggestAmountOnTheScreenWins() {
+        val lines = cardSlip("").filter { it.text.isNotEmpty() } + big("฿ 54.00", 415, 285, 250) +
+            line("Balance 5,000.00", 100, 1100, 300)
+        assertEquals(5_400L, ReceiptReader.parse(scan(lines)).amountSatang)
+    }
+
+    @Test fun bigTextWithoutAnAmountIsIgnored() {
+        val lines = cardSlip("฿ 54.00") + big("7-ELEVEN", 100, 120, 300)
+        assertEquals(5_400L, ReceiptReader.parse(scan(lines)).amountSatang)
+    }
+
+    @Test fun noBigTextFallsBackToTheText() {
+        // Everything the same size: the old reading still decides.
+        assertEquals(12_000L, ReceiptReader.parse(scan(listOf(
+            line("Cafe", 60, 100), line("Latte", 60, 200), line("Total", 60, 300), line("120.00", 700, 300, 120), line("Thanks", 60, 400),
+        ))).amountSatang)
+    }
 }

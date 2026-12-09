@@ -36,9 +36,11 @@ class PictureImporter(private val context: Context) {
     /** [knownHashes] holds the hashes already saved or queued; new ones are added to it. */
     suspend fun import(uris: List<Uri>, knownHashes: MutableSet<String>, currency: Currency = Currency.THB): Batch {
         val batch = Batch()
+        // One picture on its own was chosen on purpose: never drop it, let the person type the amount.
+        val single = uris.size == 1
         for (uri in uris) {
             try {
-                importOne(uri, knownHashes, batch, currency)
+                importOne(uri, knownHashes, batch, currency, keepUnreadable = single)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -49,7 +51,7 @@ class PictureImporter(private val context: Context) {
         return batch
     }
 
-    private suspend fun importOne(uri: Uri, knownHashes: MutableSet<String>, batch: Batch, currency: Currency) {
+    private suspend fun importOne(uri: Uri, knownHashes: MutableSet<String>, batch: Batch, currency: Currency, keepUnreadable: Boolean) {
         val img = ImageStore.import(context, uri)
         if (img == null) {
             batch.failed++
@@ -70,7 +72,7 @@ class PictureImporter(private val context: Context) {
                 batch.rows += listRows.map { if (it.date == null) it.copy(date = fallback) else it }
                 File(img.path).delete()
             }
-            single.looksLikePayment ->
+            single.looksLikePayment || keepUnreadable ->
                 batch.drafts += Draft(imagePath = ImageStore.keep(img.path), hash = img.hash, scanned = single)
             else -> {
                 File(img.path).delete()

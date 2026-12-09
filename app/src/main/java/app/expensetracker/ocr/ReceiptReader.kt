@@ -66,8 +66,23 @@ object ReceiptReader {
      */
     fun parse(scan: Scan, currency: Currency = Currency.THB): Result {
         val byText = parse(scan.text, currency)
-        val onRow = amountOnRow(scan.lines.map { it.copy(text = fixDigits(it.text)) }, currency) ?: return byText
-        return byText.copy(amountSatang = onRow, looksLikePayment = true)
+        val lines = scan.lines.map { it.copy(text = fixDigits(it.text)) }
+        val chosen = amountOnRow(lines, currency) ?: prominentAmount(lines, currency) ?: return byText
+        return byText.copy(amountSatang = chosen, looksLikePayment = true)
+    }
+
+    /**
+     * Payment screens print the amount much bigger than anything else. When no "Total" label
+     * gives the amount, the biggest amount-shaped text on the picture is taken.
+     */
+    internal fun prominentAmount(lines: List<OcrLine>, currency: Currency): Long? {
+        if (lines.size < 4) return null
+        val median = lines.map { it.height }.sorted()[lines.size / 2]
+        return lines.filter { it.height >= median * 1.4 }
+            .sortedWith(compareByDescending<OcrLine> { it.height }.thenBy { it.top })
+            .firstNotNullOfOrNull { l ->
+                numbers(l.text).filter { it.formatted && it.satang in 1..currency.plausibleMax }.maxByOrNull { it.satang }
+            }?.satang
     }
 
     private val strongLabel = Regex(
