@@ -1,8 +1,8 @@
 {
-  "versionCode": 19,
-  "versionName": "1.7.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.7.2.apk",
-  "sha256": "105a2689fb82181acaee9b412d3287ce6b95070f8878d3ce1accab2dc2224314",
-  "size": 21761626,
-  "notes": ["A single picture is never dropped: the Add sheet always opens, and you type the amount if it could not be read", "Slips with no Total label now use the biggest amount on the screen", "Amounts with O for 0 or a comma for the point are read", "Settings: Copy last scan, to send me what the scanner read when a slip goes wrong"]
+  "versionCode": 20,
+  "versionName": "1.8.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.8.0.apk",
+  "sha256": "20bfb59199346ade8f1b3c23fb7460a3ad167e7aa67f1e32af8a117bc99b7ae5",
+  "size": 21774822,
+  "notes": ["New look: paper and ink, with the wallet colour on the big total", "Month tab shows the total by week", "Wallet chooser, switcher and Settings redrawn to match", "Bottom bar: Type, Import, Snap"]
 }
