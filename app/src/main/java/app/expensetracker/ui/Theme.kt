@@ -9,6 +9,8 @@ import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -90,9 +92,22 @@ val Category.icon: ImageVector
         Category.OTHER -> Icons.Rounded.MoreHoriz
     }
 
+/** Every Material text style in Lexend, so fields, buttons and chips never fall back to the phone's own font. */
+private val LexendTypography = Typography().let { t ->
+    fun TextStyle.l() = copy(fontFamily = Lexend)
+    Typography(
+        displayLarge = t.displayLarge.l(), displayMedium = t.displayMedium.l(), displaySmall = t.displaySmall.l(),
+        headlineLarge = t.headlineLarge.l(), headlineMedium = t.headlineMedium.l(), headlineSmall = t.headlineSmall.l(),
+        titleLarge = t.titleLarge.l(), titleMedium = t.titleMedium.l(), titleSmall = t.titleSmall.l(),
+        bodyLarge = t.bodyLarge.l(), bodyMedium = t.bodyMedium.l(), bodySmall = t.bodySmall.l(),
+        labelLarge = t.labelLarge.l(), labelMedium = t.labelMedium.l(), labelSmall = t.labelSmall.l(),
+    )
+}
+
 @Composable
 fun ExpenseTheme(content: @Composable () -> Unit) {
     MaterialTheme(
+        typography = LexendTypography,
         colorScheme = lightColorScheme(
             primary = Accent,
             onPrimary = Ink,
