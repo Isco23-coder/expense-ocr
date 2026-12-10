@@ -11,7 +11,12 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -22,29 +27,86 @@ import app.expensetracker.R
 import app.expensetracker.model.Category
 import app.expensetracker.model.Currency
 
-/** Thumb zone: a pale hero on top for reading, a navy deck below for touching. */
-val Ink = Color(0xFF101A2B)
-val BgColor = Color(0xFFDDE3EA)
-val CardColor = Color(0xFFEEF2F6)
-val Card2Color = Color(0xFFC9D2DD)
-val ToggleColor = Color(0xFFC8D0DB)
-val LineColor = Color(0xFFB4BFCC)
-val TextColor = Ink
-val MutedColor = Color(0xFF4C5A72)
-val DimColor = Color(0xFF66758D)
-val Deck = Color(0xFF101A2B)
-val DeckChip = Color(0xFF1A2640)
-val DeckLine = Color(0xFF223052)
-val OnDeck = Color(0xFFE8EDF5)
-val OnDeckMuted = Color(0xFF8FA0BD)
+/** One look of the app. Harbor is pale on top with a navy panel; the others are dark all the way. */
+class AppTheme(
+    val id: String, val label: String, val dark: Boolean,
+    val bg: Color, val card: Color, val card2: Color, val toggle: Color, val line: Color,
+    val text: Color, val muted: Color, val dim: Color,
+    val deck: Color, val deckChip: Color, val deckLine: Color, val onDeck: Color, val onDeckMuted: Color,
+    /** Highlight colour; null means "the wallet's colour" (lime for Baht, amber for Kyat). */
+    val accent: Color?, val onAccent: Color,
+    val danger: Color, val warn: Color, val good: Color,
+)
+
+val HarborTheme = AppTheme(
+    "harbor", "Harbor", false,
+    bg = Color(0xFFDDE3EA), card = Color(0xFFEEF2F6), card2 = Color(0xFFC9D2DD), toggle = Color(0xFFC8D0DB), line = Color(0xFFB4BFCC),
+    text = Color(0xFF101A2B), muted = Color(0xFF4C5A72), dim = Color(0xFF66758D),
+    deck = Color(0xFF101A2B), deckChip = Color(0xFF1A2640), deckLine = Color(0xFF223052), onDeck = Color(0xFFE8EDF5), onDeckMuted = Color(0xFF8FA0BD),
+    accent = null, onAccent = Color(0xFF101A2B),
+    danger = Color(0xFFB3261E), warn = Color(0xFF8A4B00), good = Color(0xFF0B6B58),
+)
+val NavyTheme = AppTheme(
+    "navy", "Deep navy", true,
+    bg = Color(0xFF0A1424), card = Color(0xFF122038), card2 = Color(0xFF1C2E4D), toggle = Color(0xFF16253E), line = Color(0xFF243A5E),
+    text = Color(0xFFEAF0FA), muted = Color(0xFF8DA1C0), dim = Color(0xFF6A7FA0),
+    deck = Color(0xFF122038), deckChip = Color(0xFF1C2E4D), deckLine = Color(0xFF243A5E), onDeck = Color(0xFFEAF0FA), onDeckMuted = Color(0xFF8DA1C0),
+    accent = Color(0xFF5CC8FF), onAccent = Color(0xFF06121F),
+    danger = Color(0xFFFF8A80), warn = Color(0xFFFFB547), good = Color(0xFF6FD6C4),
+)
+val PineTheme = AppTheme(
+    "pine", "Pine", true,
+    bg = Color(0xFF0A1F17), card = Color(0xFF112E22), card2 = Color(0xFF1B4332), toggle = Color(0xFF153627), line = Color(0xFF24503C),
+    text = Color(0xFFE6F4EC), muted = Color(0xFF85AE97), dim = Color(0xFF668E78),
+    deck = Color(0xFF112E22), deckChip = Color(0xFF1B4332), deckLine = Color(0xFF24503C), onDeck = Color(0xFFE6F4EC), onDeckMuted = Color(0xFF85AE97),
+    accent = Color(0xFF7CE0A3), onAccent = Color(0xFF05140D),
+    danger = Color(0xFFFF8A80), warn = Color(0xFFFFB547), good = Color(0xFF7CE0A3),
+)
+val AllThemes = listOf(HarborTheme, NavyTheme, PineTheme)
+
+/** The theme on screen. Every colour below reads it, so changing it repaints the app. */
+object Palette {
+    var current by mutableStateOf(HarborTheme)
+        private set
+
+    fun load(context: Context) {
+        val id = context.getSharedPreferences("app", Context.MODE_PRIVATE).getString("theme", null)
+        current = AllThemes.firstOrNull { it.id == id } ?: HarborTheme
+    }
+
+    /** Switches without saving; used by previews and tests. */
+    fun use(theme: AppTheme) { current = theme }
+
+    fun set(context: Context, theme: AppTheme) {
+        current = theme
+        context.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putString("theme", theme.id).apply()
+    }
+}
+
+val Ink: Color get() = Palette.current.text
+val BgColor: Color get() = Palette.current.bg
+val CardColor: Color get() = Palette.current.card
+val Card2Color: Color get() = Palette.current.card2
+val ToggleColor: Color get() = Palette.current.toggle
+val LineColor: Color get() = Palette.current.line
+val TextColor: Color get() = Palette.current.text
+val MutedColor: Color get() = Palette.current.muted
+val DimColor: Color get() = Palette.current.dim
+val Deck: Color get() = Palette.current.deck
+val DeckChip: Color get() = Palette.current.deckChip
+val DeckLine: Color get() = Palette.current.deckLine
+val OnDeck: Color get() = Palette.current.onDeck
+val OnDeckMuted: Color get() = Palette.current.onDeckMuted
+/** Text and icons that sit on the highlight colour. */
+val OnAccent: Color get() = Palette.current.onAccent
 val Lime = Color(0xFFC6F36B)
 val Amber = Color(0xFFFFB547)
 /** The wallet's colour: lime for Baht, amber for Kyat. Everything that was lime follows it. */
-val Accent: Color get() = Money.currency.accent
+val Accent: Color get() = Palette.current.accent ?: Money.currency.accent
 val Currency.accent: Color get() = if (this == Currency.MMK) Amber else Lime
-val Danger = Color(0xFFB3261E)
-val Warn = Color(0xFF8A4B00)
-val Good = Color(0xFF0B6B58)
+val Danger: Color get() = Palette.current.danger
+val Warn: Color get() = Palette.current.warn
+val Good: Color get() = Palette.current.good
 
 /** Lexend: wide, even letters that stay easy to read at a glance. */
 val Lexend = FontFamily(
@@ -108,11 +170,11 @@ private val LexendTypography = Typography().let { t ->
 fun ExpenseTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         typography = LexendTypography,
-        colorScheme = lightColorScheme(
+        colorScheme = (if (Palette.current.dark) darkColorScheme() else lightColorScheme()).copy(
             primary = Accent,
-            onPrimary = Ink,
+            onPrimary = OnAccent,
             secondary = Accent,
-            onSecondary = Ink,
+            onSecondary = OnAccent,
             background = BgColor,
             onBackground = TextColor,
             surface = CardColor,

@@ -167,4 +167,31 @@ class ScreenshotTest {
             }
         } }
     }
+
+    @Composable private fun themed(t: AppTheme, block: @Composable () -> Unit) {
+        androidx.compose.runtime.DisposableEffect(t) { Palette.use(t); onDispose { Palette.use(HarborTheme) } }
+        Palette.use(t)
+        block()
+    }
+
+    @Test fun dayNavy() = paparazzi.snapshot {
+        themed(NavyTheme) { Frame(Tab.DAY, "") { DayScreen(all = sample, date = today, onSelectDate = {}, onOpenMonth = {}, onOpen = {}, onDelete = {}) } }
+    }
+    @Test fun monthPine() = paparazzi.snapshot {
+        themed(PineTheme) {
+            val month = YearMonth.from(today.minusMonths(1))
+            Frame(Tab.MONTH, "") { MonthScreen(all = sample, month = month, onShift = {}, onOpenDay = {}, onOpen = {}, onDelete = {}) }
+        }
+    }
+    @Test fun bannersNavy() = paparazzi.snapshot {
+        themed(NavyTheme) {
+            val r = app.expensetracker.update.Updater.Release(23, "1.9.2", "", "", 1L, listOf("Fixed the download bar"))
+            CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+                Column(Modifier.fillMaxSize().background(BgColor).padding(top = 40.dp)) {
+                    UpdateBanner(app.expensetracker.update.UpdateState.Downloading(r), { 0.42f }, {}, {}, {})
+                    PendingBanner(listOf(app.expensetracker.data.Pending(sourceKey = "a", app = "K PLUS", amountSatang = 12000, epochDay = 0, merchant = "7-Eleven", category = null, text = "", postedAt = 0)), {})
+                }
+            } }
+        }
+    }
 }

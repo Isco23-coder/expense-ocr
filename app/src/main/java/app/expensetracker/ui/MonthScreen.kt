@@ -262,7 +262,7 @@ fun MonthScreen(
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.color), contentAlignment = Alignment.Center) {
-                        Icon(c.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+                        Icon(c.icon, contentDescription = null, tint = OnAccent, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -304,8 +304,8 @@ private fun MonthPicker(current: YearMonth, onShift: (Long) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(m.year.toString(), color = if (on) Ink else OnDeckMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text(m.title().take(3), color = if (on) Ink else OnDeck, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(m.year.toString(), color = if (on) OnAccent else OnDeckMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(m.title().take(3), color = if (on) OnAccent else OnDeck, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

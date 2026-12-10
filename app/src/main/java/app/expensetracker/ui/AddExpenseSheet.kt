@@ -130,7 +130,7 @@ fun AddExpenseSheet(
                 if (batch) {
                     Text(
                         "$position / $total",
-                        color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = OnAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Accent).padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                     TextButton(onClick = onSkip) { Text("Skip", color = MutedColor) }
@@ -212,7 +212,7 @@ fun AddExpenseSheet(
                 onClick = { satang?.let { onSave(it, category, date, note.trim()) } },
                 enabled = satang != null && satang > 0,
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink, disabledContainerColor = Card2Color),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent, disabledContainerColor = Card2Color),
                 modifier = Modifier.fillMaxWidth().height(54.dp),
             ) {
                 Text(
@@ -347,7 +347,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                 Button(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Close", fontWeight = FontWeight.SemiBold) }
             }

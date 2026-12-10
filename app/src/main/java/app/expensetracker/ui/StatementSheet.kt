@@ -95,7 +95,7 @@ fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> 
             onClick = { onAdd(chosen) },
             enabled = chosen.isNotEmpty(),
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink, disabledContainerColor = Card2Color),
+            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent, disabledContainerColor = Card2Color),
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
             Text(
@@ -127,7 +127,7 @@ private fun Line(
                 .border(1.5.dp, if (on) Accent else DimColor, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (on) Icon(Icons.Rounded.Check, null, tint = Ink, modifier = Modifier.size(18.dp))
+            if (on) Icon(Icons.Rounded.Check, null, tint = OnAccent, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
         Box(

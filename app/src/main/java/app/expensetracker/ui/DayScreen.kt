@@ -251,7 +251,7 @@ private fun DayPicker(current: LocalDate, spendDays: Set<Long>, onSelect: (Local
                 val d = today.minusDays(n.toLong())
                 val on = d == current
                 val bg by animateColorAsState(if (on) Accent else DeckChip, label = "pill")
-                val fg = if (on) Ink else OnDeck
+                val fg = if (on) OnAccent else OnDeck
                 Column(
                     Modifier.width(w).height(68.dp).clip(RoundedCornerShape(20.dp)).background(bg)
                         .bouncyClick { onSelect(d) }
@@ -259,9 +259,9 @@ private fun DayPicker(current: LocalDate, spendDays: Set<Long>, onSelect: (Local
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(d.weekdayShort(), color = if (on) Ink else OnDeckMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(d.weekdayShort(), color = if (on) OnAccent else OnDeckMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Text(d.dayOfMonth.toString(), color = fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Box(Modifier.padding(top = 2.dp).size(4.dp).clip(CircleShape).background(if (d.toEpochDay() in spendDays) (if (on) Ink else Accent) else Color.Transparent))
+                    Box(Modifier.padding(top = 2.dp).size(4.dp).clip(CircleShape).background(if (d.toEpochDay() in spendDays) (if (on) OnAccent else Accent) else Color.Transparent))
                 }
             }
         }

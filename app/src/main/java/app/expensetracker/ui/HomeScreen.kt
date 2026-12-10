@@ -319,11 +319,11 @@ internal fun Header(tab: Tab, wallet: Currency, onWallet: () -> Unit, onTab: (Ta
             Tab.entries.forEach { t ->
                 val on = t == tab
                 Box(
-                    Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (on) Ink else Color.Transparent)
+                    Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (on) (if (Palette.current.dark) Accent else Deck) else Color.Transparent)
                         .bouncyClick { onTab(t) }.padding(horizontal = 16.dp)
                         .semantics { contentDescription = if (t == Tab.DAY) "Day view" else "Month view"; selected = on },
                     contentAlignment = Alignment.Center,
-                ) { Text(if (t == Tab.DAY) "Day" else "Month", color = if (on) OnDeck else Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                ) { Text(if (t == Tab.DAY) "Day" else "Month", color = if (on) (if (Palette.current.dark) OnAccent else OnDeck) else Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
             }
         }
         Spacer(Modifier.width(4.dp))
@@ -354,7 +354,7 @@ private fun BarCell(
     label: String, icon: ImageVector, modifier: Modifier, primary: Boolean = false, busy: Boolean = false,
     enabled: Boolean = true, onClick: () -> Unit,
 ) {
-    val fg = if (primary) Ink else OnDeck
+    val fg = if (primary) OnAccent else OnDeck
     Row(
         modifier.heightIn(min = if (primary) 62.dp else 52.dp)
             .clip(RoundedCornerShape(if (primary) 20.dp else 16.dp))

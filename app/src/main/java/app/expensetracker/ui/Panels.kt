@@ -54,6 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +86,7 @@ fun UpdateBanner(state: UpdateState, progress: () -> Float, onUpdate: () -> Unit
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = OnAccent, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -117,7 +120,7 @@ private fun PillButton(text: String, filled: Boolean = false, onClick: () -> Uni
         Modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (filled) Accent else ToggleColor)
             .bouncyClick(onClick = onClick).padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(text, color = if (filled) OnAccent else Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
 }
 
 /** "3 payments to check" card with a pulsing dot. */
@@ -180,9 +183,32 @@ fun SettingsSheet(
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 28.dp)) {
             Column(Modifier.fillMaxWidth().background(Accent).padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 22.dp)) {
-                MonoLabel("Version ${Updater.currentVersion}")
+                MonoLabel("Version ${Updater.currentVersion}", color = OnAccent)
                 Spacer(Modifier.height(8.dp))
-                FitText(androidx.compose.ui.text.AnnotatedString("Settings"), maxSize = 56f, modifier = Modifier.fillMaxWidth())
+                FitText(androidx.compose.ui.text.AnnotatedString("Settings"), color = OnAccent, maxSize = 56f, modifier = Modifier.fillMaxWidth())
+            }
+            Rule()
+
+            // ---- theme ----
+            SettingCard(Icons.Rounded.SystemUpdate, "Theme", "Pick how the app looks.") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AllThemes.forEach { t ->
+                        val on = Palette.current.id == t.id
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(t.bg)
+                                .border(if (on) 3.dp else 1.dp, if (on) Accent else LineColor, RoundedCornerShape(18.dp))
+                                .bouncyClick { Palette.set(context, t) }
+                                .semantics { contentDescription = "${t.label} theme"; selected = on }
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(10.dp)).background(t.deck)) {
+                                Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(14.dp).clip(CircleShape).background(t.accent ?: Accent))
+                            }
+                            Text(t.label, color = t.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
+                    }
+                }
             }
             Rule()
 

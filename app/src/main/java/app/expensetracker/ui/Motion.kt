@@ -157,7 +157,7 @@ fun SuccessBurst(amount: Long, onDone: () -> Unit, modifier: Modifier = Modifier
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = "Saved", tint = Ink, modifier = Modifier.size(44.dp))
+                Icon(Icons.Rounded.Check, contentDescription = "Saved", tint = OnAccent, modifier = Modifier.size(44.dp))
             }
             Spacer(Modifier.height(14.dp))
             Text(

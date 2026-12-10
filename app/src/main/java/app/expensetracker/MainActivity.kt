@@ -13,6 +13,8 @@ import androidx.core.content.IntentCompat
 import app.expensetracker.ui.CrashDialog
 import app.expensetracker.ui.ExpenseTheme
 import app.expensetracker.ui.HomeScreen
+import app.expensetracker.ui.Palette
+import androidx.compose.runtime.DisposableEffect
 
 class MainActivity : ComponentActivity() {
     private val vm: ExpenseViewModel by viewModels()
@@ -20,13 +22,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashLog.install(this)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        Palette.load(this)
         // On a rotation the shared pictures were already taken in.
         if (savedInstanceState == null) handleShare(intent)
         setContent {
+            val dark = Palette.current.dark
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                    navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                )
+                onDispose {}
+            }
             ExpenseTheme {
                 HomeScreen(vm)
                 CrashDialog()
