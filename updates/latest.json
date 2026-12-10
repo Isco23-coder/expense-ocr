@@ -1,8 +1,8 @@
 {
-  "versionCode": 23,
-  "versionName": "1.9.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.9.2.apk",
-  "sha256": "baddb89822b5347f6a87a7c18217f9813f76161f2bcadfd7c1dd4a9f9231f53a",
-  "size": 21801766,
-  "notes": ["Update bar redesigned to match the new look", "Download no longer lags the screen"]
+  "versionCode": 24,
+  "versionName": "1.10.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.10.0.apk",
+  "sha256": "b6a09283f4b8ac86a94b459f04a1925cbf2e5a10745b027dafe9ee9c06753c4c",
+  "size": 21876921,
+  "notes": ["New themes: Deep navy and Pine, picked in Settings", "Update bar and payment banners match the new look"]
 }
