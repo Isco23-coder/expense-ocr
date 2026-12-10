@@ -1,8 +1,8 @@
 {
-  "versionCode": 21,
-  "versionName": "1.9.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.9.0.apk",
-  "sha256": "b9c8c1bef2a98bbc4a11920d37dcb1363c9d3493810746f04a19282c57e41b30",
+  "versionCode": 22,
+  "versionName": "1.9.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.9.1.apk",
+  "sha256": "ae505340bc6f5ec8914adaaf4c3caaf2f97ed23db35a00fb812a2a943d678486",
   "size": 21801766,
-  "notes": ["New look: reading area on top, everything you tap at thumb height", "Day picker, Type, Import and Snap a slip sit at the bottom", "Month view shows where it went by category, then day by day"]
+  "notes": ["Fixed the odd handwriting-style font on the add-expense sheet, fields and buttons"]
 }
