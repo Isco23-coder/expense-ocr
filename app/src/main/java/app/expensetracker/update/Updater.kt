@@ -60,6 +60,7 @@ object Updater {
                 out.outputStream().use { output ->
                     val buf = ByteArray(64 * 1024)
                     var done = 0L
+                    var shown = -1
                     while (true) {
                         coroutineContext.ensureActive()
                         val n = input.read(buf)
@@ -67,7 +68,10 @@ object Updater {
                         output.write(buf, 0, n)
                         md.update(buf, 0, n)
                         done += n
-                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                        if (total > 0) {
+                            val pct = (done * 100 / total).toInt().coerceIn(0, 100)
+                            if (pct != shown) { shown = pct; onProgress(pct / 100f) }
+                        }
                     }
                 }
             }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -66,9 +67,9 @@ import app.expensetracker.data.Pending
 import app.expensetracker.update.UpdateState
 import app.expensetracker.update.Updater
 
-/** "Version 1.3 is ready" card: Update → progress → Install. */
+/** "Version 1.3 is ready" card: Update, then progress, then Install. Reads progress itself so only this card redraws. */
 @Composable
-fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onInstall: () -> Unit, onClose: () -> Unit) {
+fun UpdateBanner(state: UpdateState, progress: () -> Float, onUpdate: () -> Unit, onInstall: () -> Unit, onClose: () -> Unit) {
     val release = when (state) {
         is UpdateState.Available -> state.release
         is UpdateState.Downloading -> state.release
@@ -77,46 +78,34 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
     } ?: return
     Row(
         Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth()
-            .background(Accent).border(2.dp, Ink)
-            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            .clip(RoundedCornerShape(22.dp)).background(Deck)
+            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+        }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Version ${release.versionName} is ready", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            AnimatedContent(state is UpdateState.Downloading, label = "sub") { downloading ->
-                if (downloading) {
-                    Column {
-                        Text("Downloading… ${(progress * 100).toInt()}%", color = MutedColor, fontSize = 12.sp)
-                        Spacer(Modifier.height(5.dp))
-                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Card2Color)) {
-                            val shown by animateFloatAsState(progress, tween(250), label = "dl")
-                            Box(Modifier.fillMaxWidth(shown).height(4.dp).clip(CircleShape).background(Accent))
-                        }
-                    }
-                } else {
-                    Text(
-                        release.notes.firstOrNull() ?: "Tap to see what's new",
-                        color = MutedColor, fontSize = 12.sp, maxLines = 1,
-                    )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Version ${release.versionName}", color = OnDeck, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (state is UpdateState.Downloading) {
+                Text("Downloading ${(progress() * 100).toInt()}%", color = OnDeckMuted, fontSize = 12.sp)
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(DeckChip)) {
+                    Box(Modifier.fillMaxWidth(progress().coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(Accent))
                 }
+            } else {
+                Text(release.notes.firstOrNull() ?: "See what's new", color = OnDeckMuted, fontSize = 12.sp, maxLines = 1)
             }
         }
         Spacer(Modifier.width(8.dp))
-        AnimatedContent(state::class, transitionSpec = { (fadeIn() + slideInVertically { it }) togetherWith (fadeOut() + slideOutVertically { -it }) }, label = "btn") { kind ->
-            when (kind) {
-                UpdateState.Downloading::class -> CircularProgressIndicator(
-                    progress = { progress }, color = Accent, trackColor = Card2Color, strokeWidth = 3.dp,
-                    modifier = Modifier.padding(horizontal = 12.dp).size(26.dp),
-                )
-                UpdateState.Ready::class -> PillButton("Install", filled = true, onClick = onInstall)
-                else -> PillButton("Update", filled = true, onClick = onUpdate)
-            }
+        when (state) {
+            is UpdateState.Downloading -> Unit
+            is UpdateState.Ready -> PillButton("Install", filled = true, onClick = onInstall)
+            else -> PillButton("Update", filled = true, onClick = onUpdate)
         }
         if (state !is UpdateState.Downloading) {
-            Box(Modifier.size(36.dp).clip(CircleShape).bouncyClick(onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, contentDescription = "Later", tint = MutedColor, modifier = Modifier.size(18.dp))
+            Box(Modifier.size(40.dp).clip(CircleShape).bouncyClick(onClick = onClose), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, contentDescription = "Later", tint = OnDeckMuted, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -125,37 +114,37 @@ fun UpdateBanner(state: UpdateState, progress: Float, onUpdate: () -> Unit, onIn
 @Composable
 private fun PillButton(text: String, filled: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).background(if (filled) Ink else Color.Transparent).border(2.dp, Ink)
-            .bouncyClick(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (filled) Accent else ToggleColor)
+            .bouncyClick(onClick = onClick).padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
-    ) { MonoLabel(text, color = if (filled) Accent else Ink, size = 12) }
+    ) { Text(text, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
 }
 
-/** "3 payments caught from K PLUS" card with a pulsing dot. */
+/** "3 payments to check" card with a pulsing dot. */
 @Composable
 fun PendingBanner(items: List<Pending>, onReview: () -> Unit) {
     if (items.isEmpty()) return
     val total = items.sumOf { it.amountSatang }
     Row(
         Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).fillMaxWidth()
-            .background(CardColor).border(2.dp, Ink).bouncyClick(onClick = onReview)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .clip(RoundedCornerShape(22.dp)).background(Deck).bouncyClick(onClick = onReview)
+            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PulsingDot(Warn)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             AnimatedContent(items.size, transitionSpec = {
                 (slideInVertically { -it } + fadeIn()) togetherWith (slideOutVertically { it } + fadeOut())
             }, label = "count") { n ->
                 Text(
                     if (n == 1) "1 payment to check" else "$n payments to check",
-                    color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    color = OnDeck, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 )
             }
             Text(
-                "${money(total)} · from ${items.map { it.app }.distinct().joinToString(", ")}",
-                color = MutedColor, fontSize = 12.sp, maxLines = 1,
+                "${money(total)} from ${items.map { it.app }.distinct().joinToString(", ")}",
+                color = OnDeckMuted, fontSize = 12.sp, maxLines = 1,
             )
         }
         PillButton("Review", filled = true, onClick = onReview)

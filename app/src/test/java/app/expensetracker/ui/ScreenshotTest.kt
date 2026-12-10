@@ -155,4 +155,16 @@ class ScreenshotTest {
             MonthScreen(all = kyat, month = month, onShift = {}, onOpenDay = {}, onOpen = {}, onDelete = {})
         }
     }
+
+    @Test fun banners() = paparazzi.snapshot {
+        val r = app.expensetracker.update.Updater.Release(23, "1.9.2", "", "", 1L, listOf("Fixed the download bar"))
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            Column(Modifier.fillMaxSize().background(BgColor).padding(top = 40.dp)) {
+                UpdateBanner(app.expensetracker.update.UpdateState.Available(r), { 0f }, {}, {}, {})
+                UpdateBanner(app.expensetracker.update.UpdateState.Downloading(r), { 0.42f }, {}, {}, {})
+                UpdateBanner(app.expensetracker.update.UpdateState.Ready(r, java.io.File("x")), { 1f }, {}, {}, {})
+                PendingBanner(listOf(app.expensetracker.data.Pending(sourceKey = "a", app = "K PLUS", amountSatang = 12000, epochDay = 0, merchant = "7-Eleven", category = null, text = "", postedAt = 0)), {})
+            }
+        } }
+    }
 }

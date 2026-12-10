@@ -175,7 +175,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
                     exit = shrinkVertically() + fadeOut(),
                 ) {
                     UpdateBanner(
-                        vm.update, vm.downloadProgress,
+                        vm.update, { vm.downloadProgress },
                         onUpdate = vm::downloadUpdate,
                         onInstall = { (vm.update as? UpdateState.Ready)?.let { install(it.apk) } },
                         onClose = vm::dismissUpdate,
