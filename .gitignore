@@ -7,3 +7,4 @@ signing/release.jks
 *.apk
 !updates/*.apk
 app/out/
+.kotlin/
