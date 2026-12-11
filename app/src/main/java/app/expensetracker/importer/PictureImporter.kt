@@ -6,6 +6,7 @@ import app.expensetracker.data.ImageStore
 import app.expensetracker.model.Currency
 import app.expensetracker.ocr.ReceiptReader
 import app.expensetracker.ocr.ScanLog
+import app.expensetracker.ocr.ShopMemory
 import app.expensetracker.update.Updater
 import app.expensetracker.ocr.StatementParser
 import app.expensetracker.ocr.StatementRow
@@ -66,7 +67,7 @@ class PictureImporter(private val context: Context) {
         }
         val scan = ReceiptReader.scan(context, img.path)
         val listRows = StatementParser.parse(scan.lines, currency = currency)
-        val single = ReceiptReader.parse(scan, currency)
+        val single = ShopMemory.apply(context, ReceiptReader.parse(scan, currency))
         ScanLog.write(context, scan, single, currency, Updater.currentVersion)
         when {
             listRows.isNotEmpty() -> {

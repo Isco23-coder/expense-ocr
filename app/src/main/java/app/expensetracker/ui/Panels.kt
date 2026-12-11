@@ -168,6 +168,8 @@ fun SettingsSheet(
     onRestore: () -> Unit,
     onCopyScan: () -> Unit,
     onDismiss: () -> Unit,
+    shopCount: Int = 0,
+    onForgetShops: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var listening by remember { mutableStateOf(notificationAccess()) }
@@ -282,6 +284,20 @@ fun SettingsSheet(
                 "If a slip is read wrongly, copy what the scanner read from the last picture and send it to the developer. It stays on this phone until you send it.",
             ) {
                 PillButton("Copy last scan", onClick = onCopyScan)
+            }
+
+            // ---- remembered shops ----
+            SettingCard(
+                Icons.Rounded.Receipt, "Remembered shops",
+                "When you pick a category for a slip, the app remembers that shop and picks it for you next time. Nothing leaves this phone.",
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (shopCount == 0) "Nothing remembered yet" else "$shopCount remembered",
+                        color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+                    )
+                    if (shopCount > 0) PillButton("Forget all", onClick = onForgetShops)
+                }
             }
 
             // ---- storage ----

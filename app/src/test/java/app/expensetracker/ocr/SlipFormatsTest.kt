@@ -122,4 +122,33 @@ class SlipFormatsTest {
         val r = ReceiptReader.parse(shop("สุกี้ตี๋น้อยพลัส-ปิงมาร์เช่ ปา", "฿ 607.00", "11 Dec 2026 19:20:07"))
         assertTrue(r.marks.any { it.kind == ReceiptReader.MarkKind.AMOUNT })
     }
+
+    @Test fun shopKeysUseTheAccountPaidToNotYourOwn() {
+        val top = ReceiptReader.parse(topUp).shopKeys
+        assertTrue(top.contains("acct:xxx005522x"))
+        assertTrue(top.contains("name:ais12call"))
+        assertTrue(top.none { it.contains("08743") })
+        val pay = ReceiptReader.parse(promptPay).shopKeys
+        assertTrue(pay.contains("acct:08****4191"))
+        assertTrue(pay.contains("name:narongcha****"))
+        assertTrue(pay.none { it.contains("5399") })
+    }
+
+    @Test fun shopKeysFromTheRef1ThatAShopPrintsOnEverySlip() {
+        val a = ReceiptReader.parse(shop("ก่อการย่างหมูกระทะ", "฿ 5.00", "08 Dec 2026 19:33:49"))
+        assertEquals(listOf("ref1:401060509284001"), a.shopKeys)
+        val withRef = shop("ก่อการย่างหมูกระทะ", "฿ 5.00", "08 Dec 2026 19:33:49").let {
+            ReceiptReader.shopKeys(it.lines.map { l -> if (l.text == "401060509284001") l.copy(text = "KB000002148977") else l })
+        }
+        assertEquals(listOf("ref1:kb000002148977"), withRef)
+    }
+
+    @Test fun aSlipWithOnlyYourOwnAccountHasNoShopKey() {
+        assertTrue(ReceiptReader.shopKeys(listOf(l("Card number", 100, 665, 340, 700), l("xxxx-8166", 797, 665, 980, 700))).isEmpty())
+    }
+
+    @Test fun thaiNameIsNotAKey() {
+        assertTrue(ReceiptReader.parse(scanToPay).shopKeys.none { it.startsWith("name:") })
+        assertTrue(ReceiptReader.parse(scanToPay).shopKeys.contains("acct:0105558xxxx1725"))
+    }
 }

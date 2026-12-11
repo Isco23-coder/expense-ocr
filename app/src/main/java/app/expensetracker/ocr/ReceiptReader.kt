@@ -29,6 +29,8 @@ object ReceiptReader {
         val amountSatang: Long?, val date: LocalDate?, val category: Category?, val looksLikePayment: Boolean,
         /** Where on the picture the amount, category and date were read from (empty when unknown). */
         val marks: List<Mark> = emptyList(),
+        /** What stays the same on this shop's slips, so a category you chose can be remembered for it. */
+        val shopKeys: List<String> = emptyList(),
     )
 
     enum class MarkKind { AMOUNT, CATEGORY, DATE }
@@ -78,7 +80,35 @@ object ReceiptReader {
         val lines = scan.lines.map { it.copy(text = fixDigits(it.text)) }
         val chosen = amountOnRow(lines, currency) ?: prominentAmount(lines, currency)
         val result = if (chosen == null) byText else byText.copy(amountSatang = chosen, looksLikePayment = true)
-        return result.copy(marks = marksFor(scan, lines, result))
+        return result.copy(marks = marksFor(scan, lines, result), shopKeys = shopKeys(lines))
+    }
+
+    private val maskedToken = Regex("""^[\dXx*\-]{6,}$""")
+    private val ref1Label = Regex("""(?i)^ref\.?\s?1$""")
+    private fun keyOf(text: String) = text.lowercase().filter { it.isLetterOrDigit() || it == '*' }
+
+    /**
+     * Ways to recognise the shop a slip was paid to. The paying-to account is the last masked number
+     * on the slip (the one above it is your own), the name is the line just above it, and a "Ref 1"
+     * value is printed per shop by some wallets. Your own account is never used.
+     */
+    internal fun shopKeys(lines: List<OcrLine>): List<String> {
+        val keys = mutableListOf<String>()
+        val masked = lines.sortedBy { it.top }.flatMap { l ->
+            l.text.split(Regex("""\s+""")).filter { t -> maskedToken.matches(t) && t.any { it.isDigit() } && t.any { it in "Xx*" } }.map { l to it }
+        }
+        if (masked.size >= 2) {
+            val (line, token) = masked.last()
+            keys += "acct:" + keyOf(token)
+            lines.filter { it.top < line.top }.maxByOrNull { it.top }
+                ?.takeIf { above -> above.text.count { it.isLetter() && it.code < 128 } >= 3 }
+                ?.let { keys += "name:" + keyOf(it.text) }
+        }
+        lines.filter { ref1Label.matches(it.text.trim()) }.forEach { label ->
+            lines.firstOrNull { it !== label && kotlin.math.abs(it.centerY - label.centerY) <= label.height * 0.8 && it.left > label.right }
+                ?.let { keyOf(it.text) }?.takeIf { it.length >= 6 }?.let { keys += "ref1:$it" }
+        }
+        return keys
     }
 
     /** The lines the amount, category and date were read from, so the screen can point at them. */

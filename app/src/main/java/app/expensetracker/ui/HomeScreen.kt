@@ -290,6 +290,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     }
     viewing?.let { e -> ExpenseDetail(e, onDismiss = { viewing = null }, onDelete = { delete(e) }) }
     if (settings) {
+        var shopCount by remember { mutableIntStateOf(app.expensetracker.ocr.ShopMemory.count(context)) }
         SettingsSheet(
             update = vm.update,
             progress = vm.downloadProgress,
@@ -310,6 +311,8 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
                 }
             },
             onDismiss = { settings = false },
+            shopCount = shopCount,
+            onForgetShops = { app.expensetracker.ocr.ShopMemory.clear(context); shopCount = 0 },
         )
     }
     if (wallets) {

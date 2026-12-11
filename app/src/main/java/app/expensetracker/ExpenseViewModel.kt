@@ -24,6 +24,7 @@ import app.expensetracker.importer.PictureImporter
 import app.expensetracker.importer.Prefill
 import app.expensetracker.importer.StatementItem
 import app.expensetracker.importer.StatementMatcher
+import app.expensetracker.ocr.ShopMemory
 import app.expensetracker.model.Category
 import app.expensetracker.model.Currency
 import app.expensetracker.ui.Money
@@ -291,6 +292,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     /** Keeps the card on top: saves it as an expense. */
     fun swipeKeep(amountSatang: Long, category: Category, date: LocalDate) {
         val d = queue.removeFirstOrNull() ?: return
+        d.scanned?.let { ShopMemory.learn(getApplication(), it.shopKeys, category) }
         val e = Expense(
             amountSatang = amountSatang, category = category.name, epochDay = date.toEpochDay(), note = "",
             imagePath = d.imagePath, imageHash = d.hash, profile = profile.code,
@@ -370,6 +372,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(amountSatang: Long, category: Category, date: LocalDate, note: String) {
         val d = queue.removeFirstOrNull() ?: return
+        d.scanned?.let { ShopMemory.learn(getApplication(), it.shopKeys, category) }
         viewModelScope.launch {
             dao.insert(
                 Expense(
