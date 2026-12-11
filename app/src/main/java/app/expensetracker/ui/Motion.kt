@@ -13,6 +13,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,7 +128,9 @@ fun SuccessBurst(amount: Long, onDone: () -> Unit, modifier: Modifier = Modifier
     val pop = remember { Animatable(0f) }
     val ring = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
+    val fly = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
+        launch { delay(450); fly.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
         launch { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)) }
         launch { ring.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
         delay(900)
@@ -160,13 +166,17 @@ fun SuccessBurst(amount: Long, onDone: () -> Unit, modifier: Modifier = Modifier
                 Icon(Icons.Rounded.Check, contentDescription = "Saved", tint = OnAccent, modifier = Modifier.size(44.dp))
             }
             Spacer(Modifier.height(14.dp))
+            // The amount floats up toward the day total, which counts up to meet it.
             Text(
                 "+ ${money(amount)}",
-                color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                color = OnAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.graphicsLayer {
-                    alpha = ring.value
-                    translationY = (1f - ring.value) * 24.dp.toPx()
-                },
+                    val t = fly.value
+                    alpha = ring.value * (1f - t)
+                    translationY = (1f - ring.value) * 24.dp.toPx() - t * 380.dp.toPx()
+                    translationX = -t * 90.dp.toPx()
+                    scaleX = 1f - t * 0.3f; scaleY = 1f - t * 0.3f
+                }.clip(CircleShape).background(Accent).padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
     }

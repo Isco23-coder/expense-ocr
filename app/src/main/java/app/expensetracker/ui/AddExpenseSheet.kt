@@ -173,6 +173,7 @@ fun AddExpenseSheet(
                 label = { Text("Amount") },
                 prefix = { Text(Money.currency.symbol + " ", color = MutedColor, fontSize = 22.sp) },
                 singleLine = true,
+                supportingText = if (imagePath != null && !found && prefill == null) ({ Text("Couldn't read the amount. Please type it.", color = Warn) }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
                 colors = fieldColors,

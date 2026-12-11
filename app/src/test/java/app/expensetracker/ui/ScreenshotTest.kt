@@ -194,4 +194,10 @@ class ScreenshotTest {
             } }
         }
     }
+
+    @Test fun scanStage() = paparazzi.snapshot {
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            ScanStageBody("/none.png", 32000L, Category.SHOPPING, today, 1f, 3, {})
+        } }
+    }
 }

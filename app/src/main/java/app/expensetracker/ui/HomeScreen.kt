@@ -256,9 +256,15 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     vm.statement?.let { items ->
         key(items) { StatementSheet(items, onAdd = vm::saveStatement, onCancel = vm::closeStatement) }
     }
+    var staged by remember { mutableStateOf<Long?>(null) }
     if (vm.statement == null) vm.draft?.let { d ->
         key(d.id) {
-            AddExpenseSheet(
+            if (d.imagePath != null && vm.batchSize <= 1 && staged != d.id) {
+                ScanStage(
+                    d.imagePath, d.prefill?.amountSatang ?: d.scanned?.amountSatang, d.prefill?.category ?: d.scanned?.category,
+                    d.prefill?.date ?: d.scanned?.date, onDone = { staged = d.id },
+                )
+            } else AddExpenseSheet(
                 imagePath = d.imagePath,
                 prefill = d.prefill,
                 scanned = d.scanned,
