@@ -193,6 +193,7 @@ fun DayScreen(
         changeSentence(changePercent(week.total, week.before), "last week")?.let { "This week ${money(week.total)}, $it" },
     )
     val spendDays = remember(all) { all.mapTo(HashSet()) { it.epochDay } }
+    var openCategory by remember(epoch) { mutableStateOf<Category?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         Hero(
@@ -208,13 +209,23 @@ fun DayScreen(
             DayPicker(date, spendDays, onSelectDate)
             Spacer(Modifier.height(14.dp))
             Box(Modifier.weight(1f).padding(bottom = 150.dp)) {
+                val openCat = openCategory
+                androidx.activity.compose.BackHandler(openCat != null) { openCategory = null }
                 if (dayItems.isEmpty()) {
                     EmptyState("Nothing spent on this day yet.\nAdd a screenshot or take a photo of a receipt.", Modifier.fillMaxWidth())
-                } else {
+                } else if (openCat == null || dayItems.none { Category.of(it.category) == openCat }) {
                     val blocks = remember(dayItems) {
-                        dayItems.map { e -> Block(e.id, e.note.ifBlank { Category.of(e.category).label }, e.amountSatang, Category.of(e.category).color) { onOpen(e) } }
+                        dayItems.groupBy { Category.of(it.category) }.map { (cat, list) ->
+                            val single = list.singleOrNull()
+                            Block(
+                                cat, single?.note?.ifBlank { null } ?: cat.label, list.sumOf { it.amountSatang }, cat.color,
+                            ) { if (single != null) onOpen(single) else openCategory = cat }
+                        }
                     }
                     BlockMap(blocks)
+                } else {
+                    val list = remember(dayItems, openCat) { dayItems.filter { Category.of(it.category) == openCat } }
+                    CategoryPanel(openCat, list, showDate = false, onOpen = onOpen, onClose = { openCategory = null })
                 }
             }
         }

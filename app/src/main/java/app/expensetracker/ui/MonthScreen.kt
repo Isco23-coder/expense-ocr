@@ -228,31 +228,7 @@ fun MonthScreen(
                     BlockMap(blocks)
                 } else {
                     val list = remember(items, openCat) { items.filter { Category.of(it.category) == openCat }.sortedByDescending { it.epochDay } }
-                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(openCat.color)) {
-                        Row(
-                            Modifier.fillMaxWidth().bouncyClick { openCategory = null }.padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(openCat.label, color = OnAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text(numberText(money(list.sumOf { it.amountSatang })), color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Icon(Icons.Rounded.Close, contentDescription = "Back to all categories", tint = OnAccent, modifier = Modifier.padding(12.dp).size(22.dp))
-                        }
-                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-                            itemsIndexed(list, key = { _, e -> e.id }) { _, e ->
-                                Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 52.dp).bouncyClick { onOpen(e) },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(epochToDate(e.epochDay).shortLabel(), color = OnAccent.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.width(64.dp))
-                                    Text(e.note.ifBlank { openCat.label }, color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    Text(numberText(money(e.amountSatang)), color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                                }
-                                androidx.compose.material3.HorizontalDivider(color = OnAccent.copy(alpha = 0.18f))
-                            }
-                        }
-                    }
+                    CategoryPanel(openCat, list, showDate = true, onOpen = onOpen, onClose = { openCategory = null })
                 }
             }
         }

@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,7 +62,7 @@ fun BlockMap(blocks: List<Block>, modifier: Modifier = Modifier, gap: Dp = 6.dp)
         val sorted = remember(blocks) { blocks.sortedByDescending { it.value } }
         val total = sorted.sumOf { it.value }.coerceAtLeast(1L).toFloat()
         // A tiny purchase still gets a block you can tap.
-        val values = sorted.map { it.value.toFloat().coerceAtLeast(total * 0.035f) }
+        val values = sorted.map { it.value.toFloat().coerceAtLeast(total * 0.09f) }
         val cells = remember(sorted, w, h) { ArrayList<Cell>().also { if (sorted.isNotEmpty() && w > 0 && h > 0) split(values, 0f, 0f, w, h, it) } }
         sorted.forEachIndexed { i, b ->
             val c = cells.getOrNull(i) ?: return@forEachIndexed
@@ -88,3 +92,41 @@ fun BlockMap(blocks: List<Block>, modifier: Modifier = Modifier, gap: Dp = 6.dp)
         }
     }
 }
+
+/** One category opened up: its colour fills the space and its purchases are listed inside. */
+@Composable
+fun CategoryPanel(category: app.expensetracker.model.Category, list: List<app.expensetracker.data.Expense>, showDate: Boolean, onOpen: (app.expensetracker.data.Expense) -> Unit, onClose: () -> Unit) {
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(category.color)) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().bouncyClick(onClick = onClose).padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 6.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(category.label, color = OnAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(numberText(money(list.sumOf { it.amountSatang })), color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = "Back to all categories",
+                tint = OnAccent, modifier = Modifier.padding(12.dp).size(22.dp),
+            )
+        }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+            items(list.size, key = { list[it].id }) { i ->
+                val e = list[i]
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).bouncyClick { onOpen(e) },
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (showDate) epochToDate(e.epochDay).shortLabel() else timeOf(e.createdAt),
+                        color = OnAccent.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.width(64.dp),
+                    )
+                    Text(e.note.ifBlank { category.label }, color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(numberText(money(e.amountSatang)), color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
+                androidx.compose.material3.HorizontalDivider(color = OnAccent.copy(alpha = 0.18f))
+            }
+        }
+    }
+}
+
