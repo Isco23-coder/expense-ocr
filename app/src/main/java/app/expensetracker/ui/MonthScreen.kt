@@ -184,7 +184,7 @@ fun MonthScreen(
                 .onFailure { Toast.makeText(context, "Couldn't make the ${kind.ext.uppercase()} file", Toast.LENGTH_SHORT).show() }
         }
     }
-    var openCategory by remember { mutableStateOf<Category?>(null) }
+    var filter by remember(month) { mutableStateOf<Category?>(null) }
 
     val lines = listOfNotNull(
         "${money(avg)} a day",
@@ -218,17 +218,20 @@ fun MonthScreen(
         Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
             MonthPicker(month, onShift)
             Spacer(Modifier.height(14.dp))
-            val openCat = openCategory
-            androidx.activity.compose.BackHandler(openCat != null) { openCategory = null }
-            Box(Modifier.weight(1f).padding(bottom = 150.dp)) {
-                if (slices.isEmpty()) {
-                    EmptyState("No expenses in ${month.fullTitle()}.", Modifier.fillMaxWidth())
-                } else if (openCat == null) {
-                    val blocks = remember(slices) { slices.map { sl -> Block(sl.category, sl.category.label, sl.value, sl.category.color) { openCategory = sl.category } } }
-                    BlockMap(blocks)
-                } else {
-                    val list = remember(items, openCat) { items.filter { Category.of(it.category) == openCat }.sortedByDescending { it.epochDay } }
-                    CategoryPanel(openCat, list, showDate = true, onOpen = onOpen, onClose = { openCategory = null })
+            if (items.isNotEmpty()) CategoryFilter(items, filter, { filter = it })
+            val shown = remember(items, filter) { if (filter == null) items else items.filter { Category.of(it.category) == filter } }
+            val days = remember(shown) { shown.groupBy { it.epochDay }.toSortedMap(reverseOrder()).toList() }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 0.dp, bottom = 160.dp)) {
+                if (items.isEmpty()) {
+                    item(key = "empty-$month") { EmptyState("No expenses in ${month.fullTitle()}.", Modifier.animateItem()) }
+                }
+                days.forEach { (epoch, list) ->
+                    item(key = "h-$epoch") {
+                        DayHeader(epochToDate(epoch).let { if (it == LocalDate.now()) "Today" else it.longLabel() }, list.sumOf { it.amountSatang }, Modifier.animateItem())
+                    }
+                    itemsIndexed(list, key = { _, e -> e.id }) { _, e ->
+                        ExpenseRow(e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, modifier = Modifier.animateItem())
+                    }
                 }
             }
         }

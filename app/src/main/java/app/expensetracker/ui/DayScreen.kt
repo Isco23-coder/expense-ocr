@@ -193,7 +193,7 @@ fun DayScreen(
         changeSentence(changePercent(week.total, week.before), "last week")?.let { "This week ${money(Math.round(week.total / 100.0) * 100)}, $it" },
     )
     val spendDays = remember(all) { all.mapTo(HashSet()) { it.epochDay } }
-    var openCategory by remember(epoch) { mutableStateOf<Category?>(null) }
+    var filter by remember(epoch) { mutableStateOf<Category?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         Hero(
@@ -208,24 +208,16 @@ fun DayScreen(
         Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
             DayPicker(date, spendDays, onSelectDate)
             Spacer(Modifier.height(14.dp))
-            Box(Modifier.weight(1f).padding(bottom = 150.dp)) {
-                val openCat = openCategory
-                androidx.activity.compose.BackHandler(openCat != null) { openCategory = null }
+            if (dayItems.isNotEmpty()) CategoryFilter(dayItems, filter, { filter = it })
+            val shown = remember(dayItems, filter) { if (filter == null) dayItems else dayItems.filter { Category.of(it.category) == filter } }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 6.dp, bottom = 160.dp)) {
                 if (dayItems.isEmpty()) {
-                    EmptyState("Nothing spent on this day yet.\nAdd a screenshot or take a photo of a receipt.", Modifier.fillMaxWidth())
-                } else if (openCat == null || dayItems.none { Category.of(it.category) == openCat }) {
-                    val blocks = remember(dayItems) {
-                        dayItems.groupBy { Category.of(it.category) }.map { (cat, list) ->
-                            val single = list.singleOrNull()
-                            Block(
-                                cat, single?.note?.ifBlank { null } ?: cat.label, list.sumOf { it.amountSatang }, cat.color,
-                            ) { if (single != null) onOpen(single) else openCategory = cat }
-                        }
+                    item(key = "empty-$epoch") {
+                        EmptyState("Nothing spent on this day yet.\nAdd a screenshot or take a photo of a receipt.", Modifier.animateItem())
                     }
-                    BlockMap(blocks)
-                } else {
-                    val list = remember(dayItems, openCat) { dayItems.filter { Category.of(it.category) == openCat } }
-                    CategoryPanel(openCat, list, showDate = false, onOpen = onOpen, onClose = { openCategory = null })
+                }
+                itemsIndexed(shown, key = { _, e -> e.id }) { i, e ->
+                    ExpenseRow(e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, modifier = Modifier.animateItem().staggerIn(i, epoch))
                 }
             }
         }
