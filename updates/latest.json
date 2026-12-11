@@ -1,8 +1,8 @@
 {
-  "versionCode": 24,
-  "versionName": "1.10.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.10.0.apk",
-  "sha256": "b6a09283f4b8ac86a94b459f04a1925cbf2e5a10745b027dafe9ee9c06753c4c",
+  "versionCode": 25,
+  "versionName": "1.11.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.11.0.apk",
+  "sha256": "4e5b1cf10c63dd157666b28bc0d13b210d510cde41bcc75e636908d0fdef4a8a",
   "size": 21876921,
-  "notes": ["New themes: Deep navy and Pine, picked in Settings", "Update bar and payment banners match the new look"]
+  "notes": ["New Blocks layout: each purchase and category is a block sized by how much you spent", "Tap a category to open it and see what's inside"]
 }
