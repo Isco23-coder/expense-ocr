@@ -70,6 +70,7 @@ fun BlockMap(blocks: List<Block>, modifier: Modifier = Modifier, gap: Dp = 6.dp)
             val bh = (c.h - gap.value).coerceAtLeast(1f)
             val roomy = bw >= 96f && bh >= 72f
             val medium = bw >= 64f && bh >= 44f
+            val tiny = !medium && bw >= 38f && bh >= 30f
             Column(
                 Modifier.offset(c.x.dp, c.y.dp).size(bw.dp, bh.dp)
                     .staggerIn(i, sorted.size)
@@ -77,15 +78,15 @@ fun BlockMap(blocks: List<Block>, modifier: Modifier = Modifier, gap: Dp = 6.dp)
                     .background(b.color)
                     .bouncyClick(onClick = b.onClick)
                     .semantics { contentDescription = "${b.label}, ${money(b.value)}" }
-                    .padding(if (roomy) 14.dp else 8.dp),
+                    .padding(if (roomy) 14.dp else if (tiny && !medium) 3.dp else 8.dp),
                 verticalArrangement = if (roomy) Arrangement.SpaceBetween else Arrangement.Top,
             ) {
                 if (medium) Text(
                     b.label, color = OnAccent, fontSize = if (roomy) (if (bw * bh > 22000f) 22.sp else 15.sp) else 11.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (medium) Text(
-                    numberText(money(b.value)), color = OnAccent, fontSize = if (roomy) 15.sp else 11.sp,
+                if (medium || tiny) Text(
+                    numberText(money(b.value)), color = OnAccent, fontSize = if (roomy) 15.sp else if (tiny) 10.sp else 11.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                 )
             }
