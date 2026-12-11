@@ -1,8 +1,8 @@
 {
-  "versionCode": 29,
-  "versionName": "1.14.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.14.0.apk",
-  "sha256": "e0d4b6eb2133001ba3fe00232d69b03334bb934bcdf8166ae7c30f510d05ce80",
+  "versionCode": 30,
+  "versionName": "1.15.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.15.0.apk",
+  "sha256": "d8b176c990804ce2878414737ef9cdaea898541eeea674240c75243aaa221e22",
   "size": 21893433,
-  "notes": ["New scan moment: your slip fills the screen and what was read pops out before you save", "The saved amount flies up into the day total", "If the amount can't be read, the form says so"]
+  "notes": ["Importing several slips is now a deck of cards: swipe right to keep, left to skip, up to change the category", "Undo the last card, or tap the buttons instead of swiping"]
 }
