@@ -1,6 +1,7 @@
 package app.expensetracker.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,30 +82,68 @@ fun DayHeader(label: String, total: Long, modifier: Modifier = Modifier) {
     }
 }
 
-/** One record on the time rail: the time (or date) on the left, a dot in the category colour, then the record. */
+/**
+ * One record on the time rail: the time (or date) on the left, a dot in the category colour, then the record.
+ * Swipe the card left to delete it; the red area arms past a line and the card folds away.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun TimelineRow(label: String, e: Expense, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TimelineRow(label: String, e: Expense, onClick: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val cat = Category.of(e.category)
+    val latestDelete by androidx.compose.runtime.rememberUpdatedState(onDelete)
+    val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            if (v == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) latestDelete()
+            v == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
+        },
+        positionalThreshold = { it * 0.4f },
+    )
     Row(modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = MutedColor, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1, modifier = Modifier.width(50.dp))
         Box(Modifier.width(26.dp).androidx_fill(), contentAlignment = Alignment.Center) {
             Box(Modifier.width(2.dp).androidx_fill().background(LineColor))
             Box(Modifier.size(12.dp).clip(CircleShape).background(cat.color))
         }
-        Row(
-            Modifier.weight(1f).padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(CardColor)
-                .bouncyClick(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        androidx.compose.material3.SwipeToDismissBox(
+            state = swipe,
+            enableDismissFromStartToEnd = false,
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)),
+            backgroundContent = {
+                val p = swipe.progress.takeIf { swipe.dismissDirection == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart } ?: 0f
+                val armed = swipe.targetValue == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart
+                val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                    if (armed) 1.25f else 0.8f + p * 0.4f, androidx.compose.animation.core.spring(dampingRatio = 0.4f), label = "bin",
+                )
+                Row(
+                    Modifier.fillMaxSize().background(Danger.copy(alpha = (0.25f + p * 0.75f).coerceAtMost(1f))).padding(end = 18.dp),
+                    horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (armed) Text("Release to delete", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Rounded.DeleteOutline, contentDescription = "Delete",
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.androidx_scale(iconScale),
+                    )
+                }
+            },
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(e.note.ifBlank { cat.label }, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(cat.label, color = MutedColor, fontSize = 12.sp)
+            Row(
+                Modifier.fillMaxWidth().background(CardColor).bouncyClick(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.note.ifBlank { cat.label }, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(cat.label, color = MutedColor, fontSize = 12.sp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(numberText(money(e.amountSatang)), color = TextColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
-            Spacer(Modifier.width(10.dp))
-            Text(numberText(money(e.amountSatang)), color = TextColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }
+
+private fun Modifier.androidx_scale(f: Float): Modifier = this.then(Modifier.graphicsLayer { scaleX = f; scaleY = f })
 
 private fun Modifier.androidx_fill(): Modifier = this.then(Modifier.fillMaxHeight())
 

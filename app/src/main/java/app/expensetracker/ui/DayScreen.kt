@@ -157,7 +157,8 @@ internal fun Hero(label: String, amount: Long, lines: List<String>, modifier: Mo
             Text(label, color = MutedColor, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             trailing()
         }
-        FitText(numberText(money(amount)), maxSize = 60f, modifier = Modifier.fillMaxWidth())
+        val shown by animateFloatAsState(amount.toFloat(), tween(450), label = "total")
+        FitText(numberText(money(if (shown.toLong() == amount) amount else shown.toLong() / 100 * 100)), maxSize = 60f, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
         lines.forEach { Text(it, color = MutedColor, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
     }
@@ -214,7 +215,7 @@ fun DayScreen(
                     }
                 }
                 itemsIndexed(newestFirst, key = { _, e -> e.id }) { i, e ->
-                    TimelineRow(timeOf(e.createdAt), e, onClick = { onOpen(e) }, modifier = Modifier.animateItem().staggerIn(i, epoch))
+                    TimelineRow(timeOf(e.createdAt), e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, modifier = Modifier.animateItem().staggerIn(i, epoch))
                 }
             }
         }

@@ -226,7 +226,7 @@ fun MonthScreen(
                 }
                 itemsIndexed(newestFirst, key = { _, e -> e.id }) { i, e ->
                     val first = i == 0 || newestFirst[i - 1].epochDay != e.epochDay
-                    TimelineRow(if (first) epochToDate(e.epochDay).shortLabel() else "", e, onClick = { onOpen(e) }, modifier = Modifier.animateItem())
+                    TimelineRow(if (first) epochToDate(e.epochDay).shortLabel() else "", e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, modifier = Modifier.animateItem())
                 }
             }
         }
