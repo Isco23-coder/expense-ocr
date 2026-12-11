@@ -267,13 +267,21 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             onEdit = { editId = vm.draft?.id }, onClose = vm::closeDeck,
         )
     }
+    val slipDraft = vm.draft?.takeIf { it.imagePath != null && vm.batchSize <= 1 && staged != it.id && !vm.deckActive && vm.statement == null }
+    if (vm.importing || slipDraft != null) {
+        var dismissed by remember { mutableStateOf(false) }
+        LaunchedEffect(vm.importing) { if (vm.importing) dismissed = false }
+        if (!dismissed) BlobStage(
+            result = slipDraft?.let { d -> BlobResult(d.prefill?.amountSatang ?: d.scanned?.amountSatang, d.prefill?.category ?: d.scanned?.category, d.prefill?.date ?: d.scanned?.date) },
+            importing = vm.importing,
+            onDone = { slipDraft?.let { staged = it.id } },
+            onGone = { dismissed = true },
+        )
+    }
     if (vm.statement == null && (!vm.deckActive || editId != null)) vm.draft?.let { d ->
         key(d.id) {
             if (d.imagePath != null && vm.batchSize <= 1 && staged != d.id) {
-                ScanStage(
-                    d.imagePath, d.prefill?.amountSatang ?: d.scanned?.amountSatang, d.prefill?.category ?: d.scanned?.category,
-                    d.prefill?.date ?: d.scanned?.date, d.scanned?.marks.orEmpty(), onDone = { staged = d.id },
-                )
+                // The lime shape (BlobStage, below) is on screen until this slip's form opens.
             } else AddExpenseSheet(
                 imagePath = d.imagePath,
                 prefill = d.prefill,

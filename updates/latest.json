@@ -1,8 +1,8 @@
 {
-  "versionCode": 32,
-  "versionName": "1.17.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.17.0.apk",
-  "sha256": "cafd627de0a6c0d4db46f6f60388439dfd9c91aa37136ef026affa846543a965",
-  "size": 21909817,
-  "notes": ["Remembers the category you pick for a shop and chooses it on the next slip from that shop", "Settings has a Remembered shops card with Forget all", "Reads more Thai shop words for categories in payment notifications"]
+  "versionCode": 33,
+  "versionName": "1.18.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.18.0.apk",
+  "sha256": "09c2e821f6ded5af1c28cfdd6644039c77880060afadfae8efd96f404735e1e1",
+  "size": 21909941,
+  "notes": ["Adding a slip is now one lime shape: the Snap button becomes a circle that rings while the slip is read, turns into a check, then opens into a card with the amount, category and date", "The form opens right after, and saving sends the amount into the day total"]
 }

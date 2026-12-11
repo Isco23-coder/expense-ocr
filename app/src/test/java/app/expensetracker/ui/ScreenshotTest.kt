@@ -212,6 +212,24 @@ class ScreenshotTest {
         } }
     }
 
+    @Test fun blobReading() = paparazzi.snapshot {
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            BlobStageBody(null, 1f, 120f, 0f, 0f, 0f, 1.03f) {}
+        } }
+    }
+
+    @Test fun blobCard() = paparazzi.snapshot {
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            BlobStageBody(BlobResult(32000L, Category.SHOPPING, today), 1f, 0f, 1f, 1f, 1f, 1f) {}
+        } }
+    }
+
+    @Test fun blobCheck() = paparazzi.snapshot {
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            BlobStageBody(BlobResult(32000L, Category.SHOPPING, today), 1f, 0f, 1f, 1f, 0f, 1f) {}
+        } }
+    }
+
     @Test fun swipeDeck() = paparazzi.snapshot {
         val d = app.expensetracker.importer.Draft(
             imagePath = "/none.png",
