@@ -1,8 +1,8 @@
 {
-  "versionCode": 26,
-  "versionName": "1.11.1",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.11.1.apk",
-  "sha256": "03aa89563306a522de494c47c7e962f89af8860a2143dac301b015ceaa63be30",
-  "size": 21876917,
-  "notes": ["The day view groups purchases by category", "Small blocks are easier to read and tap"]
+  "versionCode": 27,
+  "versionName": "1.12.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.12.0.apk",
+  "sha256": "b1081b7d04a29e45fb623142b34c11ad920215a115d528ef4d78c69a4c4d595e",
+  "size": 21876921,
+  "notes": ["New Timeline view: every record on a time line, newest first", "Month starts with a bar for each day, tap one to open it", "Week total shown in whole baht"]
 }
