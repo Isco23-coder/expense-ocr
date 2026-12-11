@@ -243,11 +243,16 @@ object ReceiptReader {
     // ---- category ----
 
     private val categoryKeys: List<Pair<Category, List<String>>> = listOf(
-        Category.TRANSPORT to listOf("grab", "bolt", "bts", "mrt", "taxi", "airport rail", "ptt", "shell", "bangchak", "esso", "caltex", "parking", "rabbit"),
-        Category.FOOD to listOf("restaurant", "cafe", "café", "coffee", "starbucks", "kfc", "mcdonald", "food", "foodpanda", "lineman", "line man", "7-eleven", "7-11", "noodle", "bakery", "pizza", "sushi"),
-        Category.SHOPPING to listOf("lotus", "lotus's", "big c", "bigc", "city mart", "citymart", "tops", "makro", "shopee", "lazada", "central", "uniqlo", "watsons", "boots", "ikea", "mall"),
-        Category.BILLS to listOf("ais", "true", "dtac", "electric", "electricity", "mea", "pea", "water", "internet", "insurance", "bill", "mpt", "ooredoo", "mytel"),
-        Category.HEALTH to listOf("hospital", "clinic", "pharmacy", "dental"),
+        Category.TRANSPORT to listOf("grab", "bolt", "bts", "mrt", "taxi", "airport rail", "ptt", "shell", "bangchak", "esso", "caltex", "parking", "rabbit",
+            "แท็กซี่", "ที่จอดรถ", "น้ำมัน", "ทางด่วน", "รถไฟฟ้า"),
+        Category.FOOD to listOf("restaurant", "cafe", "café", "coffee", "starbucks", "kfc", "mcdonald", "food", "foodpanda", "lineman", "line man", "7-eleven", "7-11", "noodle", "bakery", "pizza", "sushi",
+            "สุกี้", "หมูกระทะ", "หมูทะ", "ชาบู", "ปิ้งย่าง", "บุฟเฟ่ต์", "ร้านอาหาร", "อาหาร", "ก๋วยเตี๋ยว", "ข้าว", "กาแฟ", "คาเฟ่", "ชานม", "ส้มตำ", "ไก่ทอด", "เบเกอรี่", "ขนม"),
+        Category.SHOPPING to listOf("lotus", "lotus's", "big c", "bigc", "city mart", "citymart", "tops", "makro", "shopee", "lazada", "central", "uniqlo", "watsons", "boots", "ikea", "mall",
+            "เซ็นทรัล", "โลตัส", "แม็คโคร", "บิ๊กซี", "ห้างสรรพสินค้า"),
+        Category.BILLS to listOf("ais", "true", "dtac", "electric", "electricity", "mea", "pea", "water", "internet", "insurance", "bill", "mpt", "ooredoo", "mytel",
+            "ค่าไฟ", "ค่าน้ำ", "ค่าเน็ต", "เอไอเอส", "ประกัน"),
+        Category.HEALTH to listOf("hospital", "clinic", "pharmacy", "dental", "spa", "massage", "onsen",
+            "โรงพยาบาล", "คลินิก", "ร้านยา", "ทันตกรรม", "สปา", "นวด"),
         Category.FUN to listOf("cinema", "major", "netflix", "spotify", "steam", "game", "concert", "ticket"),
     )
 
