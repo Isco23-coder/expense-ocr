@@ -190,7 +190,7 @@ fun DayScreen(
     val vs = if (date == LocalDate.now()) "yesterday" else date.minusDays(1).shortLabel()
     val lines = listOfNotNull(
         changeSentence(changePercent(dayTotal, prevTotal), vs),
-        changeSentence(changePercent(week.total, week.before), "last week")?.let { "This week ${money(week.total)}, $it" },
+        changeSentence(changePercent(week.total, week.before), "last week")?.let { "This week ${money(Math.round(week.total / 100.0) * 100)}, $it" },
     )
     val spendDays = remember(all) { all.mapTo(HashSet()) { it.epochDay } }
     var openCategory by remember(epoch) { mutableStateOf<Category?>(null) }
