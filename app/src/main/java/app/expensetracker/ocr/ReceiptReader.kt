@@ -25,10 +25,19 @@ object ReceiptReader {
      * [looksLikePayment] is false for pictures that are not a receipt or a payment (a photo,
      * a chat, a random screen): no amount, or a stray number with nothing money-like around it.
      */
-    data class Result(val amountSatang: Long?, val date: LocalDate?, val category: Category?, val looksLikePayment: Boolean)
+    data class Result(
+        val amountSatang: Long?, val date: LocalDate?, val category: Category?, val looksLikePayment: Boolean,
+        /** Where on the picture the amount, category and date were read from (empty when unknown). */
+        val marks: List<Mark> = emptyList(),
+    )
 
-    /** Everything the recogniser found: the full text and each line with its position. */
-    data class Scan(val text: String, val lines: List<OcrLine>)
+    enum class MarkKind { AMOUNT, CATEGORY, DATE }
+
+    /** The text a value was read from, in picture pixels; [imageW] and [imageH] are the picture's size. */
+    data class Mark(val kind: MarkKind, val left: Int, val top: Int, val right: Int, val bottom: Int, val imageW: Int, val imageH: Int)
+
+    /** Everything the recogniser found: the full text, each line with its position, and the picture size. */
+    data class Scan(val text: String, val lines: List<OcrLine>, val width: Int = 0, val height: Int = 0)
 
     suspend fun scan(context: Context, path: String): Scan = withContext(Dispatchers.Default) {
         runCatching {
@@ -41,7 +50,7 @@ object ReceiptReader {
                             val lines = t.textBlocks.flatMap { b -> b.lines }.mapNotNull { l ->
                                 l.boundingBox?.let { r -> OcrLine(l.text, r.left, r.top, r.right, r.bottom) }
                             }
-                            cont.resume(Scan(t.text, lines))
+                            cont.resume(Scan(t.text, lines, image.width, image.height))
                         }
                         .addOnFailureListener { cont.resume(Scan("", emptyList())) }
                 }
@@ -67,8 +76,20 @@ object ReceiptReader {
     fun parse(scan: Scan, currency: Currency = Currency.THB): Result {
         val byText = parse(scan.text, currency)
         val lines = scan.lines.map { it.copy(text = fixDigits(it.text)) }
-        val chosen = amountOnRow(lines, currency) ?: prominentAmount(lines, currency) ?: return byText
-        return byText.copy(amountSatang = chosen, looksLikePayment = true)
+        val chosen = amountOnRow(lines, currency) ?: prominentAmount(lines, currency)
+        val result = if (chosen == null) byText else byText.copy(amountSatang = chosen, looksLikePayment = true)
+        return result.copy(marks = marksFor(scan, lines, result))
+    }
+
+    /** The lines the amount, category and date were read from, so the screen can point at them. */
+    private fun marksFor(scan: Scan, lines: List<OcrLine>, r: Result): List<Mark> {
+        if (scan.width <= 0 || scan.height <= 0) return emptyList()
+        fun mark(kind: MarkKind, l: OcrLine?) = l?.let { Mark(kind, it.left, it.top, it.right, it.bottom, scan.width, scan.height) }
+        return listOfNotNull(
+            r.amountSatang?.let { a -> mark(MarkKind.AMOUNT, lines.filter { l -> numbers(l.text).any { it.satang == a } }.maxByOrNull { it.height }) },
+            r.category?.let { c -> mark(MarkKind.CATEGORY, lines.firstOrNull { findCategory(it.text) == c }) },
+            r.date?.let { d -> mark(MarkKind.DATE, lines.firstOrNull { findDate(it.text) == d }) },
+        )
     }
 
     /**

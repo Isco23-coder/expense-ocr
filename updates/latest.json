@@ -1,8 +1,8 @@
 {
-  "versionCode": 30,
-  "versionName": "1.15.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.15.0.apk",
-  "sha256": "d8b176c990804ce2878414737ef9cdaea898541eeea674240c75243aaa221e22",
-  "size": 21893433,
-  "notes": ["Importing several slips is now a deck of cards: swipe right to keep, left to skip, up to change the category", "Undo the last card, or tap the buttons instead of swiping"]
+  "versionCode": 31,
+  "versionName": "1.16.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.16.0.apk",
+  "sha256": "66f434bd9d1910811c4300f167bb385573a585648f29b94d51c8b2bf7d756d12",
+  "size": 21909817,
+  "notes": ["Scanning a slip now shows what was read: boxes snap around the amount, category and date, then those words lift off the slip and land in a result card", "The amount, category and date it read are pointed out on the picture"]
 }

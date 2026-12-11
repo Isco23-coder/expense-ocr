@@ -272,7 +272,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             if (d.imagePath != null && vm.batchSize <= 1 && staged != d.id) {
                 ScanStage(
                     d.imagePath, d.prefill?.amountSatang ?: d.scanned?.amountSatang, d.prefill?.category ?: d.scanned?.category,
-                    d.prefill?.date ?: d.scanned?.date, onDone = { staged = d.id },
+                    d.prefill?.date ?: d.scanned?.date, d.scanned?.marks.orEmpty(), onDone = { staged = d.id },
                 )
             } else AddExpenseSheet(
                 imagePath = d.imagePath,

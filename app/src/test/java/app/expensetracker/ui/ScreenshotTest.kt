@@ -197,7 +197,18 @@ class ScreenshotTest {
 
     @Test fun scanStage() = paparazzi.snapshot {
         CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
-            ScanStageBody("/none.png", 32000L, Category.SHOPPING, today, 1f, 3, {})
+            ScanStageBody("/none.png", 32000L, Category.SHOPPING, today, emptyList(), 1f, 3, 1f, {})
+        } }
+    }
+
+    @Test fun scanStageBoxes() = paparazzi.snapshot {
+        val marks = listOf(
+            app.expensetracker.ocr.ReceiptReader.Mark(app.expensetracker.ocr.ReceiptReader.MarkKind.AMOUNT, 200, 700, 800, 860, 1000, 1600),
+            app.expensetracker.ocr.ReceiptReader.Mark(app.expensetracker.ocr.ReceiptReader.MarkKind.CATEGORY, 100, 300, 600, 360, 1000, 1600),
+            app.expensetracker.ocr.ReceiptReader.Mark(app.expensetracker.ocr.ReceiptReader.MarkKind.DATE, 100, 400, 700, 460, 1000, 1600),
+        )
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            ScanStageBody("/none.png", 32000L, Category.SHOPPING, today, marks, 1f, 3, 0.45f, {})
         } }
     }
 
