@@ -14,8 +14,8 @@ android {
         applicationId = "app.expensetracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.16.0"
+        versionCode = 32
+        versionName = "1.17.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // The app looks here for new versions (a public GitHub repo, see updates/latest.json).
         val repo = (project.findProperty("updateRepo") as String?) ?: "Isco23-coder/expense-ocr"

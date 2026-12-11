@@ -1,8 +1,8 @@
 {
-  "versionCode": 31,
-  "versionName": "1.16.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.16.0.apk",
-  "sha256": "66f434bd9d1910811c4300f167bb385573a585648f29b94d51c8b2bf7d756d12",
+  "versionCode": 32,
+  "versionName": "1.17.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.17.0.apk",
+  "sha256": "cafd627de0a6c0d4db46f6f60388439dfd9c91aa37136ef026affa846543a965",
   "size": 21909817,
-  "notes": ["Scanning a slip now shows what was read: boxes snap around the amount, category and date, then those words lift off the slip and land in a result card", "The amount, category and date it read are pointed out on the picture"]
+  "notes": ["Remembers the category you pick for a shop and chooses it on the next slip from that shop", "Settings has a Remembered shops card with Forget all", "Reads more Thai shop words for categories in payment notifications"]
 }
