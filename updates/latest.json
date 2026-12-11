@@ -1,8 +1,8 @@
 {
-  "versionCode": 28,
-  "versionName": "1.13.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.13.0.apk",
-  "sha256": "18c9f54e103df528611aec4d7475f462aa86c439343c530a92c70fb18511edf4",
-  "size": 21876921,
-  "notes": ["Swipe a record left to delete it, with Undo", "The day total counts to its new value"]
+  "versionCode": 29,
+  "versionName": "1.14.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.14.0.apk",
+  "sha256": "e0d4b6eb2133001ba3fe00232d69b03334bb934bcdf8166ae7c30f510d05ce80",
+  "size": 21893433,
+  "notes": ["New scan moment: your slip fills the screen and what was read pops out before you save", "The saved amount flies up into the day total", "If the amount can't be read, the form says so"]
 }
