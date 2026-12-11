@@ -172,17 +172,6 @@ internal fun changeSentence(percent: Int?, versus: String): String? = when {
     else -> "Same as $versus"
 }
 
-/** The navy panel that holds everything you touch. */
-@Composable
-internal fun DeckPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)).background(Deck).padding(horizontal = 18.dp),
-    ) {
-        Box(Modifier.padding(top = 10.dp, bottom = 14.dp).size(width = 40.dp, height = 4.dp).clip(CircleShape).background(DeckLine).align(Alignment.CenterHorizontally))
-        content()
-    }
-}
-
 @Composable
 fun DayScreen(
     all: List<Expense>,
@@ -215,22 +204,17 @@ fun DayScreen(
                 }
             },
         )
-        DeckPanel(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
             DayPicker(date, spendDays, onSelectDate)
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp)) {
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.weight(1f).padding(bottom = 150.dp)) {
                 if (dayItems.isEmpty()) {
-                    item(key = "empty-$epoch") {
-                        EmptyState(
-                            "Nothing spent on this day yet.\nAdd a screenshot or take a photo of a receipt.",
-                            Modifier.animateItem(), dark = true,
-                        )
+                    EmptyState("Nothing spent on this day yet.\nAdd a screenshot or take a photo of a receipt.", Modifier.fillMaxWidth())
+                } else {
+                    val blocks = remember(dayItems) {
+                        dayItems.map { e -> Block(e.id, e.note.ifBlank { Category.of(e.category).label }, e.amountSatang, Category.of(e.category).color) { onOpen(e) } }
                     }
-                }
-                itemsIndexed(dayItems, key = { _, e -> e.id }) { i, e ->
-                    ExpenseRow(
-                        e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, dark = true,
-                        modifier = Modifier.animateItem().staggerIn(i, epoch),
-                    )
+                    BlockMap(blocks)
                 }
             }
         }
@@ -250,8 +234,8 @@ private fun DayPicker(current: LocalDate, spendDays: Set<Long>, onSelect: (Local
             items(365, key = { it }) { n ->
                 val d = today.minusDays(n.toLong())
                 val on = d == current
-                val bg by animateColorAsState(if (on) Accent else DeckChip, label = "pill")
-                val fg = if (on) OnAccent else OnDeck
+                val bg by animateColorAsState(if (on) Accent else CardColor, label = "pill")
+                val fg = if (on) OnAccent else TextColor
                 Column(
                     Modifier.width(w).height(68.dp).clip(RoundedCornerShape(20.dp)).background(bg)
                         .bouncyClick { onSelect(d) }
@@ -259,7 +243,7 @@ private fun DayPicker(current: LocalDate, spendDays: Set<Long>, onSelect: (Local
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(d.weekdayShort(), color = if (on) OnAccent else OnDeckMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(d.weekdayShort(), color = if (on) OnAccent else MutedColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Text(d.dayOfMonth.toString(), color = fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Box(Modifier.padding(top = 2.dp).size(4.dp).clip(CircleShape).background(if (d.toEpochDay() in spendDays) (if (on) OnAccent else Accent) else Color.Transparent))
                 }

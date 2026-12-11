@@ -337,7 +337,7 @@ internal fun Header(tab: Tab, wallet: Currency, onWallet: () -> Unit, onTab: (Ta
 @Composable
 internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () -> Unit, onManual: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Deck, Deck)))
+        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, BgColor, BgColor)))
             .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

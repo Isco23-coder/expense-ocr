@@ -90,6 +90,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -183,7 +184,7 @@ fun MonthScreen(
                 .onFailure { Toast.makeText(context, "Couldn't make the ${kind.ext.uppercase()} file", Toast.LENGTH_SHORT).show() }
         }
     }
-    var sheetCategory by remember { mutableStateOf<Category?>(null) }
+    var openCategory by remember { mutableStateOf<Category?>(null) }
 
     val lines = listOfNotNull(
         "${money(avg)} a day",
@@ -214,68 +215,43 @@ fun MonthScreen(
                 }
             },
         )
-        DeckPanel(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
             MonthPicker(month, onShift)
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)) {
-                if (slices.isNotEmpty()) {
-                    item(key = "cats") {
-                        Text("Where it went", color = OnDeckMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        val peak = slices.first().value.coerceAtLeast(1).toFloat()
-                        slices.forEach { s ->
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp).bouncyClick { sheetCategory = s.category },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(s.category.label, color = OnDeck, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(84.dp), maxLines = 1)
-                                Box(Modifier.weight(1f).height(14.dp).clip(CircleShape).background(DeckChip)) {
-                                    Box(Modifier.fillMaxWidth((s.value / peak).coerceAtLeast(0.03f)).fillMaxHeight().clip(CircleShape).background(s.category.color))
+            Spacer(Modifier.height(14.dp))
+            val openCat = openCategory
+            androidx.activity.compose.BackHandler(openCat != null) { openCategory = null }
+            Box(Modifier.weight(1f).padding(bottom = 150.dp)) {
+                if (slices.isEmpty()) {
+                    EmptyState("No expenses in ${month.fullTitle()}.", Modifier.fillMaxWidth())
+                } else if (openCat == null) {
+                    val blocks = remember(slices) { slices.map { sl -> Block(sl.category, sl.category.label, sl.value, sl.category.color) { openCategory = sl.category } } }
+                    BlockMap(blocks)
+                } else {
+                    val list = remember(items, openCat) { items.filter { Category.of(it.category) == openCat }.sortedByDescending { it.epochDay } }
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(openCat.color)) {
+                        Row(
+                            Modifier.fillMaxWidth().bouncyClick { openCategory = null }.padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(openCat.label, color = OnAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text(numberText(money(list.sumOf { it.amountSatang })), color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Icon(Icons.Rounded.Close, contentDescription = "Back to all categories", tint = OnAccent, modifier = Modifier.padding(12.dp).size(22.dp))
+                        }
+                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+                            itemsIndexed(list, key = { _, e -> e.id }) { _, e ->
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 52.dp).bouncyClick { onOpen(e) },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(epochToDate(e.epochDay).shortLabel(), color = OnAccent.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.width(64.dp))
+                                    Text(e.note.ifBlank { openCat.label }, color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(numberText(money(e.amountSatang)), color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
-                                Text(
-                                    numberText(money(s.value)), color = OnDeck, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.widthIn(min = 76.dp).padding(start = 10.dp), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
-                                )
+                                androidx.compose.material3.HorizontalDivider(color = OnAccent.copy(alpha = 0.18f))
                             }
                         }
-                        Spacer(Modifier.height(18.dp))
-                        Text("Day by day", color = OnDeckMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-                if (byDay.isEmpty()) {
-                    item(key = "empty-$month") { EmptyState("No expenses in ${month.fullTitle()}.", Modifier.animateItem(), dark = true) }
-                }
-                itemsIndexed(byDay, key = { _, it -> it.first }) { i, (epoch, list) ->
-                    DayRow(epochToDate(epoch), list.size, list.sumOf { it.amountSatang }, Modifier.animateItem().staggerIn(i, month)) {
-                        onOpenDay(epochToDate(epoch))
-                    }
-                }
-            }
-        }
-    }
-
-    sheetCategory?.let { c ->
-        val sheetItems = items.filter { Category.of(it.category) == c }
-        ModalBottomSheet(
-            onDismissRequest = { sheetCategory = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = BgColor,
-        ) {
-            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(c.color), contentAlignment = Alignment.Center) {
-                        Icon(c.icon, contentDescription = null, tint = OnAccent, modifier = Modifier.size(22.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(c.label, color = TextColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("${month.fullTitle()}, ${sheetItems.size} items", color = MutedColor, fontSize = 12.sp)
-                    }
-                    Text(numberText(money(sheetItems.sumOf { it.amountSatang })), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(8.dp))
-                if (sheetItems.isEmpty()) EmptyState("All gone.")
-                LazyColumn {
-                    itemsIndexed(sheetItems, key = { _, e -> e.id }) { i, e ->
-                        ExpenseRow(e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, modifier = Modifier.animateItem().staggerIn(i, sheetCategory), showDate = true)
                     }
                 }
             }
@@ -296,7 +272,7 @@ private fun MonthPicker(current: YearMonth, onShift: (Long) -> Unit) {
             items(36, key = { it }) { n ->
                 val m = now.minusMonths(n.toLong())
                 val on = m == current
-                val bg by animateColorAsState(if (on) Accent else DeckChip, label = "mpill")
+                val bg by animateColorAsState(if (on) Accent else CardColor, label = "mpill")
                 Column(
                     Modifier.width(w).height(68.dp).clip(RoundedCornerShape(20.dp)).background(bg)
                         .bouncyClick { onShift(ChronoUnit.MONTHS.between(current, m)) }
@@ -304,37 +280,10 @@ private fun MonthPicker(current: YearMonth, onShift: (Long) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(m.year.toString(), color = if (on) OnAccent else OnDeckMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text(m.title().take(3), color = if (on) OnAccent else OnDeck, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(m.year.toString(), color = if (on) OnAccent else MutedColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(m.title().take(3), color = if (on) OnAccent else TextColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DayRow(date: LocalDate, count: Int, total: Long, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier) {
-        Row(
-            Modifier.fillMaxWidth().bouncyClick(onClick = onClick).padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(DeckChip),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(date.dayOfMonth.toString(), color = OnDeck, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(date.weekdayShort(), color = OnDeckMuted, fontSize = 10.sp)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(date.relativeLabel(), color = OnDeck, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text("$count ${if (count == 1) "item" else "items"}", color = OnDeckMuted, fontSize = 12.sp)
-            }
-            Text(numberText(money(total)), color = OnDeck, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = OnDeckMuted)
-        }
-        androidx.compose.material3.HorizontalDivider(color = DeckLine)
     }
 }
