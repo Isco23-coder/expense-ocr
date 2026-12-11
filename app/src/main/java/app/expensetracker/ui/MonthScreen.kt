@@ -184,7 +184,6 @@ fun MonthScreen(
                 .onFailure { Toast.makeText(context, "Couldn't make the ${kind.ext.uppercase()} file", Toast.LENGTH_SHORT).show() }
         }
     }
-    var filter by remember(month) { mutableStateOf<Category?>(null) }
 
     val lines = listOfNotNull(
         "${money(avg)} a day",
@@ -217,21 +216,17 @@ fun MonthScreen(
         )
         Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
             MonthPicker(month, onShift)
-            Spacer(Modifier.height(14.dp))
-            if (items.isNotEmpty()) CategoryFilter(items, filter, { filter = it })
-            val shown = remember(items, filter) { if (filter == null) items else items.filter { Category.of(it.category) == filter } }
-            val days = remember(shown) { shown.groupBy { it.epochDay }.toSortedMap(reverseOrder()).toList() }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 0.dp, bottom = 160.dp)) {
+            Spacer(Modifier.height(10.dp))
+            if (items.isNotEmpty()) DayBars(items, month, onOpenDay)
+            Spacer(Modifier.height(8.dp))
+            val newestFirst = remember(items) { items.sortedWith(compareByDescending<Expense> { it.epochDay }.thenByDescending { it.createdAt }) }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 160.dp)) {
                 if (items.isEmpty()) {
                     item(key = "empty-$month") { EmptyState("No expenses in ${month.fullTitle()}.", Modifier.animateItem()) }
                 }
-                days.forEach { (epoch, list) ->
-                    item(key = "h-$epoch") {
-                        DayHeader(epochToDate(epoch).let { if (it == LocalDate.now()) "Today" else it.longLabel() }, list.sumOf { it.amountSatang }, Modifier.animateItem())
-                    }
-                    itemsIndexed(list, key = { _, e -> e.id }) { _, e ->
-                        ExpenseRow(e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, modifier = Modifier.animateItem())
-                    }
+                itemsIndexed(newestFirst, key = { _, e -> e.id }) { i, e ->
+                    val first = i == 0 || newestFirst[i - 1].epochDay != e.epochDay
+                    TimelineRow(if (first) epochToDate(e.epochDay).shortLabel() else "", e, onClick = { onOpen(e) }, modifier = Modifier.animateItem())
                 }
             }
         }
@@ -253,7 +248,7 @@ private fun MonthPicker(current: YearMonth, onShift: (Long) -> Unit) {
                 val on = m == current
                 val bg by animateColorAsState(if (on) Accent else CardColor, label = "mpill")
                 Column(
-                    Modifier.width(w).height(68.dp).clip(RoundedCornerShape(20.dp)).background(bg)
+                    Modifier.width(w).height(60.dp).clip(RoundedCornerShape(20.dp)).background(bg)
                         .bouncyClick { onShift(ChronoUnit.MONTHS.between(current, m)) }
                         .semantics { contentDescription = m.fullTitle(); selected = on },
                     horizontalAlignment = Alignment.CenterHorizontally,

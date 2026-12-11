@@ -190,10 +190,8 @@ fun DayScreen(
     val vs = if (date == LocalDate.now()) "yesterday" else date.minusDays(1).shortLabel()
     val lines = listOfNotNull(
         changeSentence(changePercent(dayTotal, prevTotal), vs),
-        changeSentence(changePercent(week.total, week.before), "last week")?.let { "This week ${money(Math.round(week.total / 100.0) * 100)}, $it" },
     )
     val spendDays = remember(all) { all.mapTo(HashSet()) { it.epochDay } }
-    var filter by remember(epoch) { mutableStateOf<Category?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         Hero(
@@ -207,17 +205,16 @@ fun DayScreen(
         )
         Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
             DayPicker(date, spendDays, onSelectDate)
-            Spacer(Modifier.height(14.dp))
-            if (dayItems.isNotEmpty()) CategoryFilter(dayItems, filter, { filter = it })
-            val shown = remember(dayItems, filter) { if (filter == null) dayItems else dayItems.filter { Category.of(it.category) == filter } }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 6.dp, bottom = 160.dp)) {
+            Spacer(Modifier.height(10.dp))
+            val newestFirst = remember(dayItems) { dayItems.sortedByDescending { it.createdAt } }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 0.dp, bottom = 160.dp)) {
                 if (dayItems.isEmpty()) {
                     item(key = "empty-$epoch") {
                         EmptyState("Nothing spent on this day yet.\nAdd a screenshot or take a photo of a receipt.", Modifier.animateItem())
                     }
                 }
-                itemsIndexed(shown, key = { _, e -> e.id }) { i, e ->
-                    ExpenseRow(e, onClick = { onOpen(e) }, onDelete = { onDelete(e) }, modifier = Modifier.animateItem().staggerIn(i, epoch))
+                itemsIndexed(newestFirst, key = { _, e -> e.id }) { i, e ->
+                    TimelineRow(timeOf(e.createdAt), e, onClick = { onOpen(e) }, modifier = Modifier.animateItem().staggerIn(i, epoch))
                 }
             }
         }
@@ -240,7 +237,7 @@ private fun DayPicker(current: LocalDate, spendDays: Set<Long>, onSelect: (Local
                 val bg by animateColorAsState(if (on) Accent else CardColor, label = "pill")
                 val fg = if (on) OnAccent else TextColor
                 Column(
-                    Modifier.width(w).height(68.dp).clip(RoundedCornerShape(20.dp)).background(bg)
+                    Modifier.width(w).height(60.dp).clip(RoundedCornerShape(20.dp)).background(bg)
                         .bouncyClick { onSelect(d) }
                         .semantics { contentDescription = "${d.weekdayShort()} ${d.dayOfMonth}"; selected = on },
                     horizontalAlignment = Alignment.CenterHorizontally,
