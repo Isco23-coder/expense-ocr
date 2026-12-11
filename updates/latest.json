@@ -1,8 +1,8 @@
 {
-  "versionCode": 25,
-  "versionName": "1.11.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.11.0.apk",
-  "sha256": "4e5b1cf10c63dd157666b28bc0d13b210d510cde41bcc75e636908d0fdef4a8a",
-  "size": 21876921,
-  "notes": ["New Blocks layout: each purchase and category is a block sized by how much you spent", "Tap a category to open it and see what's inside"]
+  "versionCode": 26,
+  "versionName": "1.11.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.11.1.apk",
+  "sha256": "03aa89563306a522de494c47c7e962f89af8860a2143dac301b015ceaa63be30",
+  "size": 21876917,
+  "notes": ["The day view groups purchases by category", "Small blocks are easier to read and tap"]
 }
