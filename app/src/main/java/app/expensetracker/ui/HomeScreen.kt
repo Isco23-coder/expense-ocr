@@ -257,7 +257,17 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
         key(items) { StatementSheet(items, onAdd = vm::saveStatement, onCancel = vm::closeStatement) }
     }
     var staged by remember { mutableStateOf<Long?>(null) }
-    if (vm.statement == null) vm.draft?.let { d ->
+    var editId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(vm.draft?.id) { if (editId != null && vm.draft?.id != editId) editId = null }
+    if (vm.statement == null && vm.deckActive && editId == null) {
+        SwipeDeck(
+            top = vm.draft, remaining = vm.deckCards, total = vm.deckTotal, kept = vm.deckKept, skipped = vm.deckSkipped,
+            canUndo = vm.canUndoSwipe,
+            onKeep = vm::swipeKeep, onSkip = vm::swipeSkip, onUndo = vm::undoSwipe,
+            onEdit = { editId = vm.draft?.id }, onClose = vm::closeDeck,
+        )
+    }
+    if (vm.statement == null && (!vm.deckActive || editId != null)) vm.draft?.let { d ->
         key(d.id) {
             if (d.imagePath != null && vm.batchSize <= 1 && staged != d.id) {
                 ScanStage(
@@ -272,8 +282,8 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
                 existing = all,
                 position = vm.batchPosition,
                 total = vm.batchSize,
-                onSkip = vm::skipDraft,
-                onCancel = vm::cancelAll,
+                onSkip = { if (vm.deckActive) vm.swipeSkip().also { editId = null } else vm.skipDraft() },
+                onCancel = { if (vm.deckActive) editId = null else vm.cancelAll() },
                 onSave = vm::save,
             )
         }

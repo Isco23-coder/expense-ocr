@@ -200,4 +200,14 @@ class ScreenshotTest {
             ScanStageBody("/none.png", 32000L, Category.SHOPPING, today, 1f, 3, {})
         } }
     }
+
+    @Test fun swipeDeck() = paparazzi.snapshot {
+        val d = app.expensetracker.importer.Draft(
+            imagePath = "/none.png",
+            prefill = app.expensetracker.importer.Prefill(32000L, today, Category.SHOPPING, "", "slip"),
+        )
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            SwipeDeckBody(d, 12, 12, 0, 0, false, { _, _, _ -> }, {}, {}, {}, {})
+        } }
+    }
 }

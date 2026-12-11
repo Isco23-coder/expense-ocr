@@ -263,6 +263,83 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
         if (queue.isEmpty()) batchSize = 0
         batchSize += drafts.size
         queue.addAll(drafts)
+        // Several pictures at once are sorted by swiping cards instead of filling a form for each.
+        if (!deckActive && queue.size > 1 && queue.all { it.imagePath != null }) {
+            deckActive = true
+            decisions.clear()
+            deckKept = 0
+            deckSkipped = 0
+        }
+    }
+
+    // ---------- swipe deck ----------
+
+    /** What was done with a card, so the last one can be taken back. */
+    private class Decision(val draft: Draft, var expense: Expense?)
+
+    private val decisions = ArrayDeque<Decision>()
+    var deckActive by mutableStateOf(false)
+        private set
+    var deckKept by mutableIntStateOf(0)
+        private set
+    var deckSkipped by mutableIntStateOf(0)
+        private set
+    val deckCards: Int get() = queue.size
+    val deckTotal: Int get() = batchSize
+    val canUndoSwipe: Boolean get() = decisions.isNotEmpty()
+
+    /** Keeps the card on top: saves it as an expense. */
+    fun swipeKeep(amountSatang: Long, category: Category, date: LocalDate) {
+        val d = queue.removeFirstOrNull() ?: return
+        val e = Expense(
+            amountSatang = amountSatang, category = category.name, epochDay = date.toEpochDay(), note = "",
+            imagePath = d.imagePath, imageHash = d.hash, profile = profile.code,
+        )
+        val decision = Decision(d, e)
+        decisions.addLast(decision)
+        deckKept++
+        viewModelScope.launch {
+            val id = dao.insert(e)
+            decision.expense = e.copy(id = id)
+            refreshStorage()
+        }
+    }
+
+    /** Skips the card on top. Its picture is only deleted when the deck is closed, so it can come back. */
+    fun swipeSkip() {
+        val d = queue.removeFirstOrNull() ?: return
+        decisions.addLast(Decision(d, null))
+        deckSkipped++
+    }
+
+    /** Takes back the last keep or skip and puts that card on top again. */
+    fun undoSwipe() {
+        val last = decisions.removeLastOrNull() ?: return
+        val e = last.expense
+        if (e != null) {
+            deckKept--
+            viewModelScope.launch { dao.delete(e); refreshStorage() }
+        } else deckSkipped--
+        queue.add(0, last.draft)
+    }
+
+    /** Ends the deck: skipped pictures are dropped and the screen moves to the newest kept day. */
+    fun closeDeck() {
+        val skipped = decisions.filter { it.expense == null }.map { it.draft }
+        val kept = decisions.mapNotNull { it.expense }
+        skipped.forEach { discard(it) }
+        val left = queue.toList()
+        queue.clear()
+        viewModelScope.launch(Dispatchers.IO) { left.forEach { d -> d.imagePath?.let { File(it).delete() } } }
+        decisions.clear()
+        deckActive = false
+        batchSize = 0
+        if (kept.isNotEmpty()) {
+            saved.tryEmit(kept.sumOf { it.amountSatang })
+            val latest = kept.maxOf { it.epochDay }.let { LocalDate.ofEpochDay(it) }
+            selectedDate = latest
+            month = YearMonth.from(latest)
+        }
     }
 
     fun startManual() {
