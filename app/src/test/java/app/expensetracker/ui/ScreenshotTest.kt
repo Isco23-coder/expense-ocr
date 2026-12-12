@@ -183,6 +183,23 @@ class ScreenshotTest {
             Frame(Tab.MONTH, "") { MonthScreen(all = sample, month = month, onShift = {}, onOpenDay = {}, onOpen = {}, onDelete = {}) }
         }
     }
+    @Test fun walletSwitcherPine() = paparazzi.snapshot {
+        themed(PineTheme) {
+            Frame(Tab.DAY, YearMonth.from(today).title()) {
+                DayScreen(all = sample, date = today, onSelectDate = {}, onOpenMonth = {}, onOpen = {}, onDelete = {})
+            }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.BottomCenter) {
+                CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(CardColor).padding(top = 22.dp)
+                    ) {
+                        ProfileList(Currency.THB, mapOf(Currency.THB to 1_243_000L, Currency.MMK to 48_600_000L), onPick = {})
+                    }
+                } }
+            }
+        }
+    }
+
     @Test fun bannersNavy() = paparazzi.snapshot {
         themed(NavyTheme) {
             val r = app.expensetracker.update.Updater.Release(23, "1.9.2", "", "", 1L, listOf("Fixed the download bar"))
