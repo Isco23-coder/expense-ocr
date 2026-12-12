@@ -102,7 +102,7 @@ val OnAccent: Color get() = Palette.current.onAccent
 val Lime = Color(0xFFC6F36B)
 val Amber = Color(0xFFFFB547)
 /** The wallet's colour: lime for Baht, amber for Kyat. Everything that was lime follows it. */
-val Accent: Color get() = Palette.current.accent ?: Money.currency.accent
+val Accent: Color get() = Money.currency.accent
 val Currency.accent: Color get() = if (this == Currency.MMK) Amber else Lime
 val Danger: Color get() = Palette.current.danger
 val Warn: Color get() = Palette.current.warn

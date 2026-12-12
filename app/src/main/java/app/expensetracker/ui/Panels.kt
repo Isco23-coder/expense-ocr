@@ -205,7 +205,7 @@ fun SettingsSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(10.dp)).background(t.deck)) {
-                                Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(14.dp).clip(CircleShape).background(t.accent ?: Accent))
+                                Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(14.dp).clip(CircleShape).background(Accent))
                             }
                             Text(t.label, color = t.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                         }

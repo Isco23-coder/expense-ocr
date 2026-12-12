@@ -1,8 +1,8 @@
 {
-  "versionCode": 33,
-  "versionName": "1.18.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.18.0.apk",
-  "sha256": "09c2e821f6ded5af1c28cfdd6644039c77880060afadfae8efd96f404735e1e1",
+  "versionCode": 34,
+  "versionName": "1.18.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.18.1.apk",
+  "sha256": "f66c0f27f82464b24cea9ce1adf7e0112da0a56e34e9bbd7ac6d8fc11ca78b70",
   "size": 21909941,
-  "notes": ["Adding a slip is now one lime shape: the Snap button becomes a circle that rings while the slip is read, turns into a check, then opens into a card with the amount, category and date", "The form opens right after, and saving sends the amount into the day total"]
+  "notes": ["Baht is always lime and Kyat always amber, in every theme", "The wallet list is readable again: dark text on the active wallet"]
 }

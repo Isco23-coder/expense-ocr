@@ -55,14 +55,14 @@ fun WalletSetup(onPick: (Currency) -> Unit) {
                     .then(if (i == 0) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
                     .padding(24.dp),
             ) {
-                MonoLabel("${c.country} · ${c.code}", Modifier.align(Alignment.TopStart))
-                MonoLabel("Tap to start", Modifier.align(Alignment.TopEnd))
+                MonoLabel("${c.country} · ${c.code}", Modifier.align(Alignment.TopStart), color = OnAccent)
+                MonoLabel("Tap to start", Modifier.align(Alignment.TopEnd), color = OnAccent)
                 Column(Modifier.align(Alignment.BottomStart)) {
                     FitText(
                         buildAnnotatedString { append(c.label) }, maxSize = 96f, modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(6.dp))
-                    MonoLabel("Starts at ${c.sample()}", size = 11)
+                    MonoLabel("Starts at ${c.sample()}", size = 11, color = OnAccent)
                 }
             }
             if (i == 0) Rule()
@@ -74,7 +74,7 @@ fun WalletSetup(onPick: (Currency) -> Unit) {
 @Composable
 fun ProfileChip(c: Currency, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 44.dp).clip(CircleShape).background(Palette.current.accent ?: c.accent).bouncyClick(onClick = onClick).padding(start = 14.dp, end = 6.dp)
+        Modifier.heightIn(min = 44.dp).clip(CircleShape).background(c.accent).bouncyClick(onClick = onClick).padding(start = 14.dp, end = 6.dp)
             .semantics { contentDescription = "Wallet ${c.label}. Switch wallet" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -106,20 +106,21 @@ fun ProfileList(current: Currency, totals: Map<Currency, Long>, onPick: (Currenc
         MonoLabel("Wallets", Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
         Currency.entries.forEach { c ->
             val on = c == current
+            val fg = if (on) OnAccent else Ink
             Rule()
             Row(
-                Modifier.fillMaxWidth().background(if (on) c.accent else BgColor).bouncyClick { onPick(c) }
+                Modifier.fillMaxWidth().background(if (on) (c.accent) else BgColor).bouncyClick { onPick(c) }
                     .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column(Modifier.weight(1f)) {
-                    MonoLabel(if (on) "Active · ${c.country}" else c.country, size = 10)
+                    MonoLabel(if (on) "Active · ${c.country}" else c.country, size = 10, color = fg)
                     Spacer(Modifier.height(4.dp))
-                    Text("${c.symbol} ${c.label}", color = Ink, fontFamily = Display, fontSize = 34.sp, letterSpacing = (-1).sp)
+                    Text("${c.symbol} ${c.label}", color = fg, fontFamily = Display, fontSize = 34.sp, letterSpacing = (-1).sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    MonoLabel("This month", size = 10)
-                    Text(numberText(money(totals[c] ?: 0L, c)), color = Ink, fontFamily = Display, fontSize = 18.sp, maxLines = 1, softWrap = false)
+                    MonoLabel("This month", size = 10, color = fg)
+                    Text(numberText(money(totals[c] ?: 0L, c)), color = fg, fontFamily = Display, fontSize = 18.sp, maxLines = 1, softWrap = false)
                 }
             }
         }
