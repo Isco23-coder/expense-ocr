@@ -1,8 +1,8 @@
 {
-  "versionCode": 34,
-  "versionName": "1.18.1",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.18.1.apk",
-  "sha256": "f66c0f27f82464b24cea9ce1adf7e0112da0a56e34e9bbd7ac6d8fc11ca78b70",
+  "versionCode": 35,
+  "versionName": "1.19.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.19.0.apk",
+  "sha256": "a8995fd49a2f2bb1a97eaa3ec71fddf6b2e368336f38713bab04182ae42883a2",
   "size": 21909941,
-  "notes": ["Baht is always lime and Kyat always amber, in every theme", "The wallet list is readable again: dark text on the active wallet"]
+  "notes": ["Slips now show the shop, the time and the bank they came from", "Older saved slips are read again once, to fill in what they were missing"]
 }

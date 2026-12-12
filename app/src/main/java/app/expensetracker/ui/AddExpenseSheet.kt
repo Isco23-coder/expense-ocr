@@ -99,7 +99,7 @@ fun AddExpenseSheet(
     }
     var category by rememberSaveable { mutableStateOf(prefill?.category ?: scanned?.category ?: Category.FOOD) }
     var date by remember { mutableStateOf(prefill?.date ?: scanned?.date ?: initialDate) }
-    var note by rememberSaveable { mutableStateOf(prefill?.note ?: "") }
+    var note by rememberSaveable { mutableStateOf(prefill?.note ?: scanned?.payee ?: "") }
     val found = scanned?.amountSatang != null
     var datePicker by remember { mutableStateOf(false) }
 
@@ -166,6 +166,8 @@ fun AddExpenseSheet(
                     }
                 }
             }
+
+            SlipFacts(scanned?.time, scanned?.app)
 
             OutlinedTextField(
                 value = amount,
@@ -334,6 +336,7 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                 }
             }
             if (e.note.isNotBlank()) Text(e.note, color = TextColor, fontSize = 15.sp)
+            SlipFacts(e.time, e.app)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = onDelete,
@@ -353,5 +356,27 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                 ) { Text("Close", fontWeight = FontWeight.SemiBold) }
             }
         }
+    }
+}
+
+/** What was read from the slip besides the amount: the time and the bank or wallet, as small chips. */
+@Composable
+fun SlipFacts(time: String?, app: String?) {
+    if (time == null && app == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (app != null) Fact("From", app)
+        if (time != null) Fact("Time", time)
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(16.dp)).background(Card2Color).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = MutedColor, fontSize = 12.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(value, color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }

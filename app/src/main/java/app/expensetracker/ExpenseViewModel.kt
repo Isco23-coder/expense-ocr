@@ -24,6 +24,7 @@ import app.expensetracker.importer.PictureImporter
 import app.expensetracker.importer.Prefill
 import app.expensetracker.importer.StatementItem
 import app.expensetracker.importer.StatementMatcher
+import app.expensetracker.ocr.ReceiptReader
 import app.expensetracker.ocr.ShopMemory
 import app.expensetracker.model.Category
 import app.expensetracker.model.Currency
@@ -155,8 +156,29 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             }
             ImageStore.removeOrphans(app, dao.imagePaths().toSet())
             refreshStorage()
+            backfillDetails(app)
         }
         checkForUpdate(quiet = true)
+    }
+
+    /**
+     * Slips saved before the reader knew the shop, time and bank are read again, once, from their
+     * stored pictures. Only empty fields are filled; the amount, category, date and your notes stay.
+     */
+    private suspend fun backfillDetails(context: Application) {
+        if (prefs.getBoolean("details-1190", false)) return
+        var filled = 0
+        dao.unreadDetails().forEach { e ->
+            val path = e.imagePath ?: return@forEach
+            if (!File(path).isFile) return@forEach
+            val r = ReceiptReader.parse(ReceiptReader.scan(context, path), Currency.of(e.profile))
+            if (r.time != null || r.app != null || (e.note.isBlank() && r.payee != null)) {
+                dao.setDetails(e.id, r.time, r.app, r.payee ?: "")
+                filled++
+            }
+        }
+        prefs.edit().putBoolean("details-1190", true).apply()
+        if (filled > 0) messages.tryEmit("Read the shop, time or bank on $filled saved slips")
     }
 
     fun showTab(t: Tab) {
@@ -294,8 +316,9 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
         val d = queue.removeFirstOrNull() ?: return
         d.scanned?.let { ShopMemory.learn(getApplication(), it.shopKeys, category) }
         val e = Expense(
-            amountSatang = amountSatang, category = category.name, epochDay = date.toEpochDay(), note = "",
+            amountSatang = amountSatang, category = category.name, epochDay = date.toEpochDay(), note = d.scanned?.payee ?: "",
             imagePath = d.imagePath, imageHash = d.hash, profile = profile.code,
+            time = d.scanned?.time, app = d.scanned?.app,
         )
         val decision = Decision(d, e)
         decisions.addLast(decision)
@@ -383,6 +406,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                     imagePath = d.imagePath,
                     imageHash = d.hash,
                     profile = profile.code,
+                    time = d.scanned?.time, app = d.scanned?.app,
                 )
             )
             d.pendingId?.let { pendingDao.delete(it) }

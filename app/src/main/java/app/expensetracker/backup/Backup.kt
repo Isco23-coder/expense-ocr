@@ -45,6 +45,8 @@ object Backup {
                 "createdAt" to e.createdAt,
                 "image" to e.imagePath?.let { PICTURES + File(it).name },
                 "hash" to e.imageHash,
+                "time" to e.time,
+                "app" to e.app,
             )
         }
         return Json.write(
@@ -71,6 +73,8 @@ object Backup {
                     imageHash = r["hash"] as? String,
                     createdAt = long("createdAt"),
                     profile = Currency.of(r["wallet"] as? String).code,
+                    time = r["time"] as? String,
+                    app = r["app"] as? String,
                 ),
                 r["image"] as? String,
             )

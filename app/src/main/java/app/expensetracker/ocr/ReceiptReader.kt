@@ -31,6 +31,12 @@ object ReceiptReader {
         val marks: List<Mark> = emptyList(),
         /** What stays the same on this shop's slips, so a category you chose can be remembered for it. */
         val shopKeys: List<String> = emptyList(),
+        /** Who was paid, as printed on the slip (null when it could not be read). */
+        val payee: String? = null,
+        /** The time of payment, "21:04". */
+        val time: String? = null,
+        /** The bank or wallet the slip came from, e.g. "TrueMoney" or "Krungsri". */
+        val app: String? = null,
     )
 
     enum class MarkKind { AMOUNT, CATEGORY, DATE }
@@ -80,7 +86,66 @@ object ReceiptReader {
         val lines = scan.lines.map { it.copy(text = fixDigits(it.text)) }
         val chosen = amountOnRow(lines, currency) ?: prominentAmount(lines, currency)
         val result = if (chosen == null) byText else byText.copy(amountSatang = chosen, looksLikePayment = true)
-        return result.copy(marks = marksFor(scan, lines, result), shopKeys = shopKeys(lines))
+        return result.copy(
+            marks = marksFor(scan, lines, result), shopKeys = shopKeys(lines),
+            payee = payee(lines), time = timeOf(lines, result.date), app = appOf(scan.text),
+        )
+    }
+
+    // ---- more fields: who was paid, the time and the bank or wallet ----
+
+    private val appNames = listOf(
+        "truemoney" to "TrueMoney", "true money" to "TrueMoney", "krungsri" to "Krungsri", "กรุงศรี" to "Krungsri", "kma" to "Krungsri",
+        "k plus" to "K PLUS", "kplus" to "K PLUS", "kasikorn" to "K PLUS", "scb easy" to "SCB Easy", "scb" to "SCB Easy",
+        "bualuang" to "Bualuang", "krungthai" to "Krungthai NEXT", "ttb touch" to "ttb", "ttb" to "ttb",
+        "mymo" to "GSB MyMo", "kbzpay" to "KBZPay", "kbz pay" to "KBZPay", "wave pay" to "Wave Pay", "wavepay" to "Wave Pay",
+        "cb pay" to "CB Pay", "aya pay" to "AYA Pay", "grabpay" to "GrabPay", "line pay" to "LINE Pay", "shopeepay" to "ShopeePay",
+        "promptpay" to "PromptPay",
+    )
+
+    /** The wallet or bank the slip is from. A named wallet wins over the generic "PromptPay" rail. */
+    internal fun appOf(text: String): String? {
+        val low = text.lowercase()
+        val hit = appNames.filter { (k, _) -> Regex("(?<![a-z])" + Regex.escape(k) + "(?![a-z])").containsMatchIn(low) }.map { it.second }
+        return hit.firstOrNull { it != "PromptPay" } ?: hit.firstOrNull()
+    }
+
+    private val timeRe = Regex("""(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?![\d:])""")
+
+    /** "21:04": the time printed with the date, otherwise any time on the slip. */
+    internal fun timeOf(lines: List<OcrLine>, date: LocalDate?): String? {
+        val withDate = date?.let { d -> lines.firstOrNull { findDate(it.text) == d && timeRe.containsMatchIn(it.text) } }
+        val line = withDate ?: lines.firstOrNull { timeRe.containsMatchIn(it.text) } ?: return null
+        val m = timeRe.find(line.text) ?: return null
+        return "%02d:%s".format(m.groupValues[1].toInt(), m.groupValues[2])
+    }
+
+    /** The value that goes with a label: on the same row to its right, or on the line just below it. */
+    private fun valueOf(lines: List<OcrLine>, label: OcrLine): OcrLine? =
+        lines.filter { it !== label && kotlin.math.abs(it.centerY - label.centerY) <= label.height * 0.8 && it.left >= label.right - label.height }
+            .minByOrNull { it.left }
+            ?: lines.filter { it !== label && it.top >= label.bottom - 2 && it.top - label.bottom <= label.height * 2.5 && it.left < label.right }
+                .minByOrNull { it.top }
+
+    private val payeeLabel = Regex(
+        """(?i)^(to|pay(ing)?\s+to|paid\s+to|merchant|payee|receiver|recipient|shop|store|biller)$|^(ผู้รับเงิน|ผู้รับ|ร้านค้า|ชื่อร้าน|ไปยัง|ถึง)$"""
+    )
+
+    /** Who was paid: the value of a "To / Merchant / Receiver" row, else the name above the paid-to account. */
+    internal fun payee(lines: List<OcrLine>): String? {
+        fun clean(t: String) = t.trim().trimEnd('*', ' ', ':').trim()
+        fun ok(t: String) = t.length in 3..48 && t.count { it.isLetter() } >= 3 && t.count { it.isDigit() } <= t.length / 2
+        lines.filter { payeeLabel.matches(it.text.trim().trimEnd(':').trim()) }.forEach { label ->
+            valueOf(lines, label)?.let { clean(it.text) }?.takeIf(::ok)?.let { return it }
+        }
+        val masked = lines.sortedBy { it.top }.filter { l ->
+            l.text.split(Regex("""\s+""")).any { t -> maskedToken.matches(t) && t.any { it.isDigit() } && t.any { it in "Xx*" } }
+        }
+        if (masked.size >= 2) {
+            lines.filter { it.top < masked.last().top }.maxByOrNull { it.top }?.let { clean(it.text) }
+                ?.takeIf { t -> ok(t) && t.count { it.isLetter() && it.code < 128 } >= 3 }?.let { return it }
+        }
+        return null
     }
 
     private val maskedToken = Regex("""^[\dXx*\-]{6,}$""")

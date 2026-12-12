@@ -24,6 +24,10 @@ data class Expense(
     val createdAt: Long = System.currentTimeMillis(),
     /** Which wallet it belongs to: a currency code. Wallets never mix. */
     @ColumnInfo(defaultValue = "THB") val profile: String = "THB",
+    /** The time of payment read from the slip ("21:04"). */
+    val time: String? = null,
+    /** The bank or wallet the slip came from. */
+    val app: String? = null,
 )
 
 /** What one wallet spent over a range of days. */
@@ -60,6 +64,13 @@ interface ExpenseDao {
 
     @Insert
     suspend fun insertAll(expenses: List<Expense>)
+
+    @Query("SELECT * FROM expenses WHERE imagePath IS NOT NULL AND time IS NULL AND app IS NULL")
+    suspend fun unreadDetails(): List<Expense>
+
+    /** Fills in what the slip showed. A note you wrote is kept; the shop only goes into an empty note. */
+    @Query("UPDATE expenses SET time = :time, app = :bank, note = CASE WHEN note = '' THEN :shop ELSE note END WHERE id = :id")
+    suspend fun setDetails(id: Long, time: String?, bank: String?, shop: String)
 
     @Query("UPDATE expenses SET imageHash = :hash WHERE id = :id")
     suspend fun setHash(id: Long, hash: String)

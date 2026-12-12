@@ -151,4 +151,41 @@ class SlipFormatsTest {
         assertTrue(ReceiptReader.parse(scanToPay).shopKeys.none { it.startsWith("name:") })
         assertTrue(ReceiptReader.parse(scanToPay).shopKeys.contains("acct:0105558xxxx1725"))
     }
+
+    @Test fun promptPayDetails() {
+        val r = ReceiptReader.parse(promptPay)
+        assertEquals("21:04", r.time)
+        assertEquals("TrueMoney", r.app)
+        assertEquals("NARONGCHA", r.payee)
+    }
+
+    @Test fun thaiShopDetails() {
+        val r = ReceiptReader.parse(shop("สุกี้ตี๋น้อยพลัส-ปิงมาร์เช่ ปา", "฿ 607.00", "11 Dec 2026 19:20:07"))
+        assertEquals("19:20", r.time)
+        assertEquals(null, r.payee) // a Thai name the Latin recogniser cannot read
+    }
+
+    @Test fun topUpDetails() {
+        val r = ReceiptReader.parse(topUp)
+        assertEquals("17:52", r.time)
+        assertEquals(null, r.app) // the bank is only a logo on this slip, so there is no text to read
+        assertEquals("AIS 1-2-Call!", r.payee)
+    }
+
+    @Test fun scanToPayDetails() {
+        val r = ReceiptReader.parse(scanToPay)
+        assertEquals("15:52", r.time)
+    }
+
+    @Test fun appNames() {
+        assertEquals("K PLUS", ReceiptReader.appOf("Transfer successful K PLUS"))
+        assertEquals("KBZPay", ReceiptReader.appOf("KBZPay payment"))
+        assertEquals("PromptPay", ReceiptReader.appOf("PromptPay"))
+        assertEquals(null, ReceiptReader.appOf("Hello"))
+    }
+
+    @Test fun payeeFromALabelRow() {
+        val lines = listOf(l("To", 40, 100, 90, 130), l("Cafe Amazon", 600, 100, 900, 130), l("Amount", 40, 200, 200, 230))
+        assertEquals("Cafe Amazon", ReceiptReader.payee(lines))
+    }
 }
