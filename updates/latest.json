@@ -1,8 +1,8 @@
 {
-  "versionCode": 35,
-  "versionName": "1.19.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.19.0.apk",
-  "sha256": "a8995fd49a2f2bb1a97eaa3ec71fddf6b2e368336f38713bab04182ae42883a2",
-  "size": 21909941,
-  "notes": ["Slips now show the shop, the time and the bank they came from", "Older saved slips are read again once, to fill in what they were missing"]
+  "versionCode": 36,
+  "versionName": "1.20.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.20.0.apk",
+  "sha256": "a619b0ba5ee858789911f391183a582fdb354cf22b911cf1e4e9b9355c9f5c00",
+  "size": 21909945,
+  "notes": ["Tap a bar in Month and that day opens out of it as a card", "Tap outside, the X or back to close it"]
 }

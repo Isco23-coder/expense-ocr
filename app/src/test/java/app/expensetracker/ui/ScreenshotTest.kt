@@ -200,6 +200,16 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun dayCardOpen() = paparazzi.snapshot {
+        CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme {
+            Box(Modifier.fillMaxSize().background(BgColor).padding(16.dp)) {
+                Box(Modifier.fillMaxWidth().height(430.dp).clip(RoundedCornerShape(22.dp)).background(CardColor)) {
+                    DayCardBody(today, sample.filter { it.epochDay == today.toEpochDay() }, 1f, {}, {}, {})
+                }
+            }
+        } }
+    }
+
     @Test fun bannersNavy() = paparazzi.snapshot {
         themed(NavyTheme) {
             val r = app.expensetracker.update.Updater.Release(23, "1.9.2", "", "", 1L, listOf("Fixed the download bar"))

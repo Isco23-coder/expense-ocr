@@ -36,6 +36,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,6 +117,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -192,9 +196,35 @@ fun MonthScreen(
         if (c == null) base else listOf("${base[0]}, $c")
     }
 
+    // A tapped bar opens its day as a card that grows out of the bar.
+    var open by remember { mutableStateOf<OpenDay?>(null) }
+    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var listBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val density = LocalDensity.current
+    LaunchedEffect(month) { open = null; reveal.snapTo(0f) }
+    LaunchedEffect(open?.date) {
+        if (open != null) reveal.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
+    }
+    val closeDay: () -> Unit = {
+        scope.launch {
+            reveal.animateTo(0f, tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            open = null
+        }
+    }
+    androidx.activity.compose.BackHandler(open != null) { closeDay() }
+    val dayRows = remember(items, open?.date) {
+        open?.let { o -> items.filter { it.epochDay == o.date.toEpochDay() }.sortedByDescending { it.createdAt } } ?: emptyList()
+    }
+    val x = reveal.value
+    val dayOpen = open?.takeIf { x > 0.5f }
+
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
     Column(Modifier.fillMaxSize()) {
         Hero(
-            label = month.fullTitle(), amount = total, lines = lines,
+            label = dayOpen?.date?.longLabel() ?: month.fullTitle(),
+            amount = open?.let { dayRows.sumOf { e -> e.amountSatang } } ?: total,
+            lines = if (open != null) listOf("${dayRows.size} ${if (dayRows.size == 1) "expense" else "expenses"}") else lines,
             trailing = {
                 Box {
                     Box(
@@ -215,12 +245,15 @@ fun MonthScreen(
             },
         )
         Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
-            MonthPicker(month, onShift)
+            Box(Modifier.graphicsLayer { alpha = 1f - x; scaleX = 1f - 0.06f * x; scaleY = 1f - 0.06f * x }) { MonthPicker(month, onShift) }
             Spacer(Modifier.height(10.dp))
-            if (items.isNotEmpty()) DayBars(items, month, onOpenDay)
+            if (items.isNotEmpty()) DayBars(
+                items, month, onPick = { date, rect -> if (open == null) open = OpenDay(date, rect) },
+                selected = open?.date, dim = x,
+            )
             Spacer(Modifier.height(8.dp))
             val newestFirst = remember(items) { items.sortedWith(compareByDescending<Expense> { it.epochDay }.thenByDescending { it.createdAt }) }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 160.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { listBounds = it.boundsInRoot() }.graphicsLayer { alpha = 1f - x }, contentPadding = PaddingValues(bottom = 160.dp)) {
                 if (items.isEmpty()) {
                     item(key = "empty-$month") { EmptyState("No expenses in ${month.fullTitle()}.", Modifier.animateItem()) }
                 }
@@ -230,6 +263,20 @@ fun MonthScreen(
                 }
             }
         }
+    }
+    open?.let { o ->
+        // Tapping anywhere outside the card closes it.
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { closeDay() } })
+        val bottomGap = with(density) { 150.dp.toPx() }
+        val target = androidx.compose.ui.geometry.Rect(
+            listBounds.left, listBounds.top + with(density) { 6.dp.toPx() }, listBounds.right,
+            maxOf(listBounds.bottom - bottomGap, listBounds.top + with(density) { 240.dp.toPx() }),
+        )
+        DayCardOverlay(
+            o, dayRows, x, target, origin,
+            onOpen = onOpen, onOpenDay = { onOpenDay(o.date) }, onClose = closeDay,
+        )
+    }
     }
 }
 

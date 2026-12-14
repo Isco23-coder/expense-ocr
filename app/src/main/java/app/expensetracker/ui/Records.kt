@@ -1,5 +1,7 @@
 package app.expensetracker.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +151,11 @@ private fun Modifier.androidx_fill(): Modifier = this.then(Modifier.fillMaxHeigh
 
 /** The month at a glance: one bar per day, as tall as the day's spending. Tap a bar to open that day. */
 @Composable
-fun DayBars(items: List<Expense>, month: java.time.YearMonth, onOpenDay: (java.time.LocalDate) -> Unit, modifier: Modifier = Modifier) {
+fun DayBars(
+    items: List<Expense>, month: java.time.YearMonth, onPick: (java.time.LocalDate, androidx.compose.ui.geometry.Rect) -> Unit,
+    modifier: Modifier = Modifier, selected: java.time.LocalDate? = null, dim: Float = 0f,
+) {
+    val rects = remember { HashMap<Int, androidx.compose.ui.geometry.Rect>() }
     val totals = remember(items) { items.groupBy { it.epochDay }.mapValues { (_, l) -> l.sumOf { it.amountSatang } } }
     val peak = (totals.values.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
     Row(modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
@@ -157,12 +163,15 @@ fun DayBars(items: List<Expense>, month: java.time.YearMonth, onOpenDay: (java.t
             val date = month.atDay(d)
             val v = totals[date.toEpochDay()] ?: 0L
             Column(
-                Modifier.weight(1f).fillMaxHeight().bouncyClick(enabled = v > 0) { onOpenDay(date) }
+                Modifier.weight(1f).fillMaxHeight()
+                    .graphicsLayer { alpha = if (selected != null && date != selected) 1f - 0.65f * dim else 1f }
+                    .bouncyClick(enabled = v > 0) { rects[d]?.let { onPick(date, it) } }
                     .semantics { contentDescription = "${date.longLabel()}, ${money(v)}" },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
             ) {
                 Box(
                     Modifier.fillMaxWidth().height(if (v == 0L) 3.dp else (50f * v / peak).coerceAtLeast(6f).dp)
+                        .onGloballyPositioned { rects[d] = it.boundsInRoot() }
                         .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (v == 0L) LineColor else Accent),
                 )
                 Text(if (d == 1 || d % 5 == 0) d.toString() else "", color = MutedColor, fontSize = 9.sp, maxLines = 1, softWrap = false, modifier = Modifier.height(14.dp).padding(top = 3.dp))
