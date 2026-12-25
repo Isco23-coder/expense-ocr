@@ -59,4 +59,74 @@ class TmnStatementTest {
         val b = StatementParser.parse(table().map { it.copy(top = it.top + 28, bottom = it.bottom + 28) }, LocalDate.of(2026, 12, 25))
         assertEquals(a, b)
     }
+
+    /** The same table when the recogniser joins neighbouring cells into one line. */
+    private fun mergedTable(): List<OcrLine> {
+        val out = mutableListOf(l("01/12/2026 - 25/12/2026", 714, 888, 265))
+        var y = 407
+        for (r in data) {
+            val tall = r.detail.size > 1
+            val type = if (r.out != null) "เงินออก" else "เงินเข้า"
+            out += l("${r.dt} $type", 30, 246, y)
+            out += l(r.out ?: r.inn!!, if (r.out != null) 307 else 400, if (r.out != null) 360 else 453, y)
+            r.detail.forEachIndexed { i, d -> out += l(d, 465, 700, y + i * 24) }
+            out += l("${r.before} ${r.after}", 740, 892, y)
+            y += if (tall) 58 else 39
+        }
+        return out
+    }
+
+    @Test fun cellsJoinedIntoOneLineStillGiveEveryRow() {
+        val rows = StatementParser.parse(mergedTable(), LocalDate.of(2026, 12, 25))
+        assertEquals(listOf(6000L, 36725L, 12700L, 6900L, 42500L), rows.map { it.amountSatang })
+        assertEquals(listOf("14:12", "14:48", "18:06", "18:11", "01:35"), rows.map { it.time })
+    }
+
+    @Test fun aSignOnItsOwnIsJoinedToItsNumber() {
+        val lines = table().map { if (it.text == "-60.00") it.copy(text = "- 60.00") else it }
+        assertEquals(6000L, StatementParser.parse(lines, LocalDate.of(2026, 12, 25)).first().amountSatang)
+    }
+
+    // Every row of the two screenshots (19 on page 14, 3 on page 15)
+    private val full = listOf(
+        "24/12/2026 14:12:27|-60.00|im_onlinepayment_010000000001 057447779", "24/12/2026 14:48:04|-367.25|im_onlinepayment_010000000001 057447779",
+        "24/12/2026 15:34:50|-917.00|im_onlinepayment_010000000001 057447779", "24/12/2026 18:06:33|-127.00|promptpay_bay_fundout",
+        "24/12/2026 18:07:32|-30.00|promptpay_bay_fundout", "24/12/2026 18:11:33|-69.00|prepaidcard_master",
+        "24/12/2026 18:54:56|-207.00|im_onlinepayment_010000000001 057447779", "24/12/2026 19:49:49|-223.00|im_onlinepayment_010000000000 416306186",
+        "24/12/2026 22:38:21|-199.00|prepaidcard_master", "24/12/2026 22:39:06|-201.00|im_onlinepayment_010000000000 416306186",
+        "24/12/2026 22:39:31|201.00|im_onlinepayment_010000000000 416306186", "24/12/2026 23:26:33|-129.00|prepaidcard_master",
+        "25/12/2026 00:22:20|-40.00|promptpay_bay_fundout", "25/12/2026 00:48:10|-105.00|im_onlinepayment_010000000000 416306186",
+        "25/12/2026 00:48:15|105.00|im_onlinepayment_010000000000 416306186", "25/12/2026 00:49:17|-219.00|prepaidcard_master",
+        "25/12/2026 01:35:29|-425.00|im_disablesettle_01000000000029 5204282", "25/12/2026 03:26:53|-259.00|prepaidcard_master",
+        "25/12/2026 03:27:03|219.00|prepaidcard_master", "25/12/2026 10:08:32|-292.13|im_onlinepayment_010000000000 415387979",
+        "25/12/2026 19:17:36|-20.00|im_disablesettle_01000000000029 5204282", "25/12/2026 21:53:31|-142.00|im_onlinepayment_010000000000 416306186",
+    )
+
+    private fun fullTable(merged: Boolean): List<OcrLine> {
+        val out = mutableListOf<OcrLine>()
+        var y = 407
+        for (row in full) {
+            val (dt, amt, detail) = row.split("|")
+            val parts = detail.split(" ")
+            val type = if (amt.startsWith("-")) "เงินออก" else "เงินเข้า"
+            val left = if (amt.startsWith("-")) 307 else 400
+            val right = if (amt.startsWith("-")) 360 else 453
+            if (merged) { out += l("$dt $type", 30, 246, y); out += l("1,000.00 900.00", 740, 892, y) }
+            else { out += l(dt, 30, 177, y); out += l(type, 202, 246, y); out += l("1,000.00", 740, 800, y); out += l("900.00", 830, 892, y) }
+            out += l(amt, left, right, y)
+            parts.forEachIndexed { i, d -> out += l(d, 465, 700, y + i * 24) }
+            y += if (parts.size > 1) 58 else 39
+        }
+        return out
+    }
+
+    @Test fun allTwentyTwoRowsGiveSeventeenExpenses() {
+        for (merged in listOf(false, true)) {
+            val rows = StatementParser.parse(fullTable(merged), LocalDate.of(2026, 12, 25))
+            // 19 payments out, 3 coming in; the 201.00 and 105.00 paid straight back cancel their payments (-2 out, -2 in).
+            assertEquals("merged=$merged", 17 + 1, rows.size) // the 219.00 coming in hours later is still listed as incoming
+            assertEquals(17, rows.count { !it.incoming })
+            assertEquals(1, rows.count { it.incoming })
+        }
+    }
 }

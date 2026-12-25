@@ -1,8 +1,8 @@
 {
-  "versionCode": 38,
-  "versionName": "1.21.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.21.0.apk",
-  "sha256": "1a5688334e5afbd31c48d1c2cb4e6f9d7ba4caccb1e6ce2b96a91892ef066fa0",
+  "versionCode": 39,
+  "versionName": "1.21.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.21.1.apk",
+  "sha256": "2bc00410896b824c9f5fe815d5fbad1c27a18f060ef441b750c84b0bead97cfd",
   "size": 21926325,
-  "notes": ["A slip now starts as the Snap button itself and turns into the reading circle", "Tap a record and its card grows out of the row"]
+  "notes": ["Statement tables are now read word by word, so every row is found however the cells are grouped"]
 }

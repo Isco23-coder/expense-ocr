@@ -59,8 +59,31 @@ object StatementParser {
 
     // ---- bank-style table: one row per transaction, date and time in the first column ----
 
-    private val cellDateTime = Regex("""^(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?$""")
-    private val plainNumber = Regex("""^([+\-−–])?\s*(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})$""")
+    private val dateWord = Regex("""^(\d{1,2})/(\d{1,2})/(\d{4})$""")
+    private val timeWord = Regex("""^(\d{1,2}):(\d{2})(?::\d{2})?$""")
+    private val plainNumber = Regex("""^([+\-−–])?(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})$""")
+
+    /**
+     * Every word with its own position. The recogniser may join neighbouring table cells into one line
+     * ("24/12/2026 14:12:27 เงินออก", "3,767.61 3,707.61"), so a line is cut into words and each word is
+     * placed by its share of the line's width.
+     */
+    internal fun words(lines: List<OcrLine>): List<OcrLine> = lines.filter { it.text.isNotBlank() }.flatMap { l ->
+        val text = l.text.trim().replace(Regex("""([+\-−–])\s+(?=\d)"""), "$1")
+        val parts = Regex("""\S+""").findAll(text).toList()
+        if (parts.size <= 1) listOf(l.copy(text = text)) else {
+            val w = (l.right - l.left).toFloat()
+            parts.map { m ->
+                OcrLine(
+                    m.value,
+                    l.left + (w * m.range.first / text.length).toInt(),
+                    l.top,
+                    l.left + (w * (m.range.last + 1) / text.length).toInt(),
+                    l.bottom,
+                )
+            }
+        }
+    }
 
     /** What a wallet's own code for a payment means in words. */
     internal fun friendlyDetail(raw: String): String {
@@ -79,27 +102,34 @@ object StatementParser {
      * balances. A payment that was paid back for the same amount within ten minutes cancels out.
      */
     internal fun parseTable(lines: List<OcrLine>): List<StatementRow> {
-        val sorted = lines.filter { it.text.isNotBlank() }.sortedBy { it.centerY }
-        val anchors = sorted.filter { cellDateTime.matches(it.text.trim()) }
+        val words = words(lines).sortedBy { it.centerY }
+        // A row starts at a date with a time right after it on the same height.
+        val anchors = words.filter { dateWord.matches(it.text) }.mapNotNull { d ->
+            val t = words.filter { timeWord.matches(it.text) && kotlin.math.abs(it.centerY - d.centerY) <= d.height && it.left >= d.right - d.height }
+                .minByOrNull { it.left } ?: return@mapNotNull null
+            Triple(d, t, d.centerY)
+        }.sortedBy { it.third }
         if (anchors.size < 2) return emptyList()
         data class Raw(val at: java.time.LocalDateTime, val name: String, val satang: Long, val incoming: Boolean)
-        val raws = anchors.mapIndexedNotNull { i, a ->
-            val m = cellDateTime.matchEntire(a.text.trim())!!
+        val raws = anchors.mapIndexedNotNull { i, (d, t, _) ->
+            val dm = dateWord.matchEntire(d.text)!!
+            val tm = timeWord.matchEntire(t.text)!!
             val at = runCatching {
-                java.time.LocalDateTime.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt(), m.groupValues[4].toInt(), m.groupValues[5].toInt())
+                java.time.LocalDateTime.of(dm.groupValues[3].toInt(), dm.groupValues[2].toInt(), dm.groupValues[1].toInt(), tm.groupValues[1].toInt(), tm.groupValues[2].toInt())
             }.getOrNull() ?: return@mapIndexedNotNull null
-            val top = a.top - 4
-            val end = anchors.getOrNull(i + 1)?.top?.minus(4) ?: (a.bottom + a.height * 5)
-            val band = sorted.filter { it !== a && it.centerY >= top && it.centerY < end && it.left > a.right - a.height }
+            val top = d.top - 4
+            val end = anchors.getOrNull(i + 1)?.first?.top?.minus(4) ?: (d.bottom + d.height * 5)
+            val band = words.filter { it !== d && it !== t && it.centerY >= top && it.centerY < end && it.left > d.right - d.height }
             // The two rightmost numbers are the balances; the one before them is the amount.
-            val numbers = band.filter { plainNumber.matches(it.text.trim()) }.sortedBy { it.left }
+            val numbers = band.filter { plainNumber.matches(it.text) }.sortedBy { it.left }
             if (numbers.size < 3) return@mapIndexedNotNull null
-            val amountLine = numbers[numbers.size - 3]
-            val am = plainNumber.matchEntire(amountLine.text.trim())!!
+            val amountWord = numbers[numbers.size - 3]
+            val am = plainNumber.matchEntire(amountWord.text)!!
             val satang = am.groupValues[2].replace(",", "").toLong() * 100 + am.groupValues[3].toLong()
             val firstBalanceLeft = numbers[numbers.size - 2].left
-            val detail = band.filter { l -> l.left >= amountLine.right - l.height && l.right <= firstBalanceLeft + l.height && l !in numbers && !plainNumber.matches(l.text.trim()) }
-                .sortedBy { it.centerY }.joinToString(" ") { it.text.trim() }
+            val detail = band.filter { w -> w.left >= amountWord.right - w.height && w.right <= firstBalanceLeft + w.height && !plainNumber.matches(w.text) }
+                .sortedWith(compareBy({ it.centerY / (d.height * 1.2f).toInt().coerceAtLeast(1) }, { it.left }))
+                .joinToString(" ") { it.text }
             Raw(at, friendlyDetail(detail), satang, am.groupValues[1].isEmpty() || am.groupValues[1] == "+")
         }
         if (raws.size < 2) return emptyList()
