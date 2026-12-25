@@ -1,5 +1,6 @@
 package app.expensetracker.ui
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.RectangleShape
@@ -184,7 +185,13 @@ fun SettingsSheet(
         dragHandle = null,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 28.dp)) {
-            Column(Modifier.fillMaxWidth().background(Accent).padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 22.dp)) {
+            // The sheet reaches under the clock: dark status icons on lime, and the text starts below them.
+            val view = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.SideEffect {
+                (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                    ?.let { androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = true }
+            }
+            Column(Modifier.fillMaxWidth().background(Accent).statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 22.dp)) {
                 MonoLabel("Version ${Updater.currentVersion}", color = OnAccent)
                 Spacer(Modifier.height(8.dp))
                 FitText(androidx.compose.ui.text.AnnotatedString("Settings"), color = OnAccent, maxSize = 56f, modifier = Modifier.fillMaxWidth())

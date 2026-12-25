@@ -623,7 +623,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             if (!quiet) update = UpdateState.Checking
             update = runCatching { Updater.check() }.fold(
                 onSuccess = { r -> if (r != null) UpdateState.Available(r) else if (quiet) UpdateState.Idle else UpdateState.UpToDate },
-                onFailure = { e -> if (quiet) UpdateState.Idle else UpdateState.Failed(e.message ?: "Couldn't reach the update server.") },
+                onFailure = { e -> if (quiet) UpdateState.Idle else UpdateState.Failed(Updater.explain(e)) },
             )
         }
     }
@@ -641,7 +641,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                 onSuccess = { UpdateState.Ready(r, it) },
                 onFailure = {
                     if (it is CancellationException) UpdateState.Idle
-                    else UpdateState.Failed(it.message ?: "Download failed.")
+                    else UpdateState.Failed(Updater.explain(it))
                 },
             )
         }

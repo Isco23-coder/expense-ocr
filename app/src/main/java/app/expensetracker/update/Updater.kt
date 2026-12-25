@@ -10,9 +10,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -47,43 +45,41 @@ object Updater {
         r.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
     }
 
-    /** Downloads the APK, reporting progress 0..1. Returns the verified file. */
+    /** Downloads the APK, reporting progress 0..1. An interrupted download is continued. Returns the verified file. */
     suspend fun download(context: Context, r: Release, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val out = File(dir, "Expenses-${r.versionName}.apk")
+        // Named after its content, so bytes of another version are never continued.
+        val part = File(dir, "${r.sha256.take(16)}.part")
+        dir.listFiles()?.forEach { if (it != part) it.delete() }
+        if (r.size <= 0) error("The update's size is missing.")
+        ResumingDownload.run(part, r.size, connect = { from ->
+            val conn = open(r.apkUrl, from)
+            ResumingDownload.Answer(if (conn.responseCode == HttpURLConnection.HTTP_PARTIAL) from else 0L, conn.inputStream)
+        }, onProgress = onProgress)
         val md = MessageDigest.getInstance("SHA-256")
-        val conn = open(r.apkUrl)
-        try {
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: r.size
-            conn.inputStream.use { input ->
-                out.outputStream().use { output ->
-                    val buf = ByteArray(64 * 1024)
-                    var done = 0L
-                    var shown = -1
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        output.write(buf, 0, n)
-                        md.update(buf, 0, n)
-                        done += n
-                        if (total > 0) {
-                            val pct = (done * 100 / total).toInt().coerceIn(0, 100)
-                            if (pct != shown) { shown = pct; onProgress(pct / 100f) }
-                        }
-                    }
-                }
+        part.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
             }
-        } finally {
-            conn.disconnect()
         }
-        val hash = md.digest().joinToString("") { "%02x".format(it) }
-        if (hash != r.sha256) {
-            out.delete()
+        if (md.digest().joinToString("") { "%02x".format(it) } != r.sha256) {
+            part.delete()
             error("The download didn't match. GitHub may still be publishing it — try again in a few minutes.")
         }
+        val out = File(dir, "Expenses-${r.versionName}.apk")
+        if (!part.renameTo(out)) error("The update couldn't be saved. Free some space and try again.")
         out
+    }
+
+    /** What went wrong, in words that say what to do. */
+    fun explain(e: Throwable): String = when (e) {
+        is java.net.UnknownHostException -> "Your phone can't find the update server right now. Check your internet, or switch between Wi-Fi and mobile data, then try again."
+        is java.net.SocketTimeoutException -> "The connection is too slow right now. Try again, or switch between Wi-Fi and mobile data."
+        is java.net.ConnectException, is javax.net.ssl.SSLException -> "Couldn't connect to the update server. Switch between Wi-Fi and mobile data, then try again."
+        else -> e.message ?: "The update didn't work. Try again."
     }
 
     /** False until the person allows this app to install updates (asked once by Android). */
@@ -105,11 +101,15 @@ object Updater {
         )
     }
 
-    private fun open(url: String): HttpURLConnection =
+    private fun open(url: String, from: Long = 0): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             setRequestProperty("Cache-Control", "no-cache")
+            if (from > 0) {
+                setRequestProperty("Range", "bytes=$from-")
+                setRequestProperty("Accept-Encoding", "identity")
+            }
             if (responseCode !in 200..299) {
                 disconnect()
                 error(if (responseCode == 404) "No published version found yet." else "Update server answered $responseCode.")
