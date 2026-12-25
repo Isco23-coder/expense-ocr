@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.expensetracker.data.AppDb
 import app.expensetracker.data.Expense
+import app.expensetracker.data.paidTime
 import app.expensetracker.data.ImageStore
 import app.expensetracker.data.Pending
 import android.content.Intent
@@ -213,7 +214,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                 importer.import(uris, known, profile).also { cleanCameraCache() }
             }
             val matched = withContext(Dispatchers.IO) {
-                runCatching { StatementMatcher.match(batch.rows) { dao.amountsOn(it, profile.code) } }
+                runCatching { StatementMatcher.match(batch.rows) { day -> dao.savedOn(day, profile.code).map { StatementMatcher.Saved(it.amountSatang, it.paidTime()) } } }
                     .onFailure { batch.lastError = it.toString().take(200) }
                     .getOrDefault(StatementMatcher.Result(emptyList(), 0))
             }
@@ -247,6 +248,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                     category = it.category.name,
                     epochDay = it.date.toEpochDay(),
                     note = listOfNotNull(it.name, it.time).joinToString(" · "),
+                    time = it.time,
                     profile = profile.code,
                 )
             }) }.onFailure { messages.tryEmit("Couldn't save: $it") }

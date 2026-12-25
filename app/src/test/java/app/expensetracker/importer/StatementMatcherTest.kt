@@ -14,7 +14,26 @@ class StatementMatcherTest {
         StatementRow(date, time, name, baht * 100, incoming, null)
 
     private fun match(rows: List<StatementRow>, saved: Map<LocalDate, List<Long>> = emptyMap()) = runBlocking {
-        StatementMatcher.match(rows) { day -> saved[LocalDate.ofEpochDay(day)].orEmpty().map { it * 100 } }
+        StatementMatcher.match(rows) { day -> saved[LocalDate.ofEpochDay(day)].orEmpty().map { StatementMatcher.Saved(it * 100, null) } }
+    }
+
+    private fun matchTimed(rows: List<StatementRow>, saved: Map<LocalDate, List<Pair<Long, String?>>>) = runBlocking {
+        StatementMatcher.match(rows) { day -> saved[LocalDate.ofEpochDay(day)].orEmpty().map { StatementMatcher.Saved(it.first * 100, it.second) } }
+    }
+
+    @Test fun sameAmountAtAnotherTimeIsNew() {
+        val r = matchTimed(listOf(row(dec4, "22:32", 26), row(dec4, "08:10", 26)), mapOf(dec4 to listOf(26L to "22:31")))
+        assertEquals(listOf(true, false), r.items.sortedByDescending { it.time }.map { it.alreadySaved })
+    }
+
+    @Test fun aSavedExpenseWithNoTimeStillMatchesByAmount() {
+        val r = matchTimed(listOf(row(dec4, "22:32", 26)), mapOf(dec4 to listOf(26L to null)))
+        assertEquals(true, r.items.single().alreadySaved)
+    }
+
+    @Test fun theClosestTimeIsClaimedFirst() {
+        val r = matchTimed(listOf(row(dec4, "10:03", 50), row(dec4, "10:00", 50)), mapOf(dec4 to listOf(50L to "10:00")))
+        assertEquals(listOf(false, true), r.items.sortedByDescending { it.time }.map { it.alreadySaved })
     }
 
     @Test fun savedAmountOnTheSameDayIsMarked() {

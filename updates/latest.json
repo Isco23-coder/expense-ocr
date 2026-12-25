@@ -1,8 +1,8 @@
 {
-  "versionCode": 36,
-  "versionName": "1.20.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.20.0.apk",
-  "sha256": "a619b0ba5ee858789911f391183a582fdb354cf22b911cf1e4e9b9355c9f5c00",
-  "size": 21909945,
-  "notes": ["Tap a bar in Month and that day opens out of it as a card", "Tap outside, the X or back to close it"]
+  "versionCode": 37,
+  "versionName": "1.20.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.20.1.apk",
+  "sha256": "f5c6d7adc9d6cb1a4eda22e4e32c010030f13b173275fd9cf7d2ee45a1c4fea9",
+  "size": 21926329,
+  "notes": ["Bank statement tables (TrueMoney PDF) are read row by row with the right date, time and details", "Payments paid back for the same amount cancel out", "Duplicate checks now compare the time as well as the amount"]
 }

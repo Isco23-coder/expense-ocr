@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.expensetracker.data.Expense
+import app.expensetracker.data.paidTime
+import app.expensetracker.data.sameMoment
 import app.expensetracker.importer.Prefill
 import app.expensetracker.model.Category
 import app.expensetracker.ocr.ReceiptReader
@@ -106,7 +108,7 @@ fun AddExpenseSheet(
     val satang = parseSatang(amount)
     // Same amount on the same day is most likely the same expense added twice.
     val lookalike = remember(satang, date, existing) {
-        satang?.let { a -> existing.firstOrNull { it.amountSatang == a && it.epochDay == date.toEpochDay() } }
+        satang?.let { a -> existing.firstOrNull { it.amountSatang == a && it.epochDay == date.toEpochDay() && sameMoment(it.paidTime(), scanned?.time) } }
     }
     val batch = total > 1
     val fieldColors = OutlinedTextFieldDefaults.colors(

@@ -57,8 +57,71 @@ object StatementParser {
 
     private fun isTime(t: String) = t.length <= 12 && timeRe.containsMatchIn(t) && dateOf(t) == null
 
+    // ---- bank-style table: one row per transaction, date and time in the first column ----
+
+    private val cellDateTime = Regex("""^(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?$""")
+    private val plainNumber = Regex("""^([+\-−–])?\s*(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})$""")
+
+    /** What a wallet's own code for a payment means in words. */
+    internal fun friendlyDetail(raw: String): String {
+        val low = raw.lowercase()
+        return when {
+            "onlinepayment" in low || "disablesettle" in low -> "Online payment"
+            "promptpay" in low -> "PromptPay transfer"
+            "prepaidcard" in low -> "Card payment"
+            else -> raw.replace('_', ' ').trim().take(40)
+        }
+    }
+
+    /**
+     * A statement PDF opened on the phone (TrueMoney "Statement of Account"): each row starts with
+     * "24/12/2026 14:12:27", then a type, money out (-60.00) or in (201.00), a details column and two
+     * balances. A payment that was paid back for the same amount within ten minutes cancels out.
+     */
+    internal fun parseTable(lines: List<OcrLine>): List<StatementRow> {
+        val sorted = lines.filter { it.text.isNotBlank() }.sortedBy { it.centerY }
+        val anchors = sorted.filter { cellDateTime.matches(it.text.trim()) }
+        if (anchors.size < 2) return emptyList()
+        data class Raw(val at: java.time.LocalDateTime, val name: String, val satang: Long, val incoming: Boolean)
+        val raws = anchors.mapIndexedNotNull { i, a ->
+            val m = cellDateTime.matchEntire(a.text.trim())!!
+            val at = runCatching {
+                java.time.LocalDateTime.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt(), m.groupValues[4].toInt(), m.groupValues[5].toInt())
+            }.getOrNull() ?: return@mapIndexedNotNull null
+            val top = a.top - 4
+            val end = anchors.getOrNull(i + 1)?.top?.minus(4) ?: (a.bottom + a.height * 5)
+            val band = sorted.filter { it !== a && it.centerY >= top && it.centerY < end && it.left > a.right - a.height }
+            // The two rightmost numbers are the balances; the one before them is the amount.
+            val numbers = band.filter { plainNumber.matches(it.text.trim()) }.sortedBy { it.left }
+            if (numbers.size < 3) return@mapIndexedNotNull null
+            val amountLine = numbers[numbers.size - 3]
+            val am = plainNumber.matchEntire(amountLine.text.trim())!!
+            val satang = am.groupValues[2].replace(",", "").toLong() * 100 + am.groupValues[3].toLong()
+            val firstBalanceLeft = numbers[numbers.size - 2].left
+            val detail = band.filter { l -> l.left >= amountLine.right - l.height && l.right <= firstBalanceLeft + l.height && l !in numbers && !plainNumber.matches(l.text.trim()) }
+                .sortedBy { it.centerY }.joinToString(" ") { it.text.trim() }
+            Raw(at, friendlyDetail(detail), satang, am.groupValues[1].isEmpty() || am.groupValues[1] == "+")
+        }
+        if (raws.size < 2) return emptyList()
+        val ordered = raws.sortedBy { it.at }
+        val cancelled = HashSet<Raw>()
+        ordered.filter { it.incoming }.forEach { back ->
+            ordered.lastOrNull { o ->
+                !o.incoming && o !in cancelled && o.satang == back.satang && o.name == back.name &&
+                    !o.at.isAfter(back.at) && java.time.Duration.between(o.at, back.at).toMinutes() <= 10
+            }?.let { cancelled += it; cancelled += back }
+        }
+        return ordered.filter { it !in cancelled }.map { r ->
+            StatementRow(
+                date = r.at.toLocalDate(), time = "%02d:%02d".format(r.at.hour, r.at.minute), name = r.name,
+                amountSatang = r.satang, incoming = r.incoming, category = ReceiptReader.findCategory(r.name),
+            )
+        }
+    }
+
     /** Returns the rows, or an empty list when the picture is not a transaction list. */
     fun parse(lines: List<OcrLine>, today: LocalDate = LocalDate.now(), currency: Currency = Currency.THB): List<StatementRow> {
+        parseTable(lines).takeIf { it.isNotEmpty() }?.let { return it }
         val amountRe = if (currency == Currency.MMK) kyatAmountRe else bahtAmountRe
         val sorted = lines.filter { it.text.isNotBlank() }.sortedBy { it.centerY }
         val amounts = sorted.mapNotNull { l -> amountRe.find(l.text.trim())?.let { l to it } }

@@ -30,6 +30,21 @@ data class Expense(
     val app: String? = null,
 )
 
+/** The time an expense was paid: read from the slip, or the "· 14:12" a statement import put in the note. */
+fun Expense.paidTime(): String? = time ?: Regex("""·\s*(\d{1,2}:\d{2})\s*$""").find(note)?.groupValues?.get(1)
+
+private fun minutesOf(t: String): Int? = Regex("""^(\d{1,2}):(\d{2})""").find(t)?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
+
+/** How far apart two "HH:mm" times are in minutes, or null when either is unknown. */
+fun minutesApart(a: String?, b: String?): Int? {
+    val x = a?.let(::minutesOf) ?: return null
+    val y = b?.let(::minutesOf) ?: return null
+    return kotlin.math.abs(x - y)
+}
+
+/** Two payments of the same amount on the same day are one payment unless their times are known and differ. */
+fun sameMoment(a: String?, b: String?, withinMinutes: Int = 5): Boolean = (minutesApart(a, b) ?: 0) <= withinMinutes
+
 /** What one wallet spent over a range of days. */
 data class ProfileSum(val profile: String, val total: Long)
 
@@ -61,6 +76,9 @@ interface ExpenseDao {
 
     @Query("SELECT amountSatang FROM expenses WHERE epochDay = :day AND profile = :profile")
     suspend fun amountsOn(day: Long, profile: String): List<Long>
+
+    @Query("SELECT * FROM expenses WHERE epochDay = :day AND profile = :profile")
+    suspend fun savedOn(day: Long, profile: String): List<Expense>
 
     @Insert
     suspend fun insertAll(expenses: List<Expense>)
