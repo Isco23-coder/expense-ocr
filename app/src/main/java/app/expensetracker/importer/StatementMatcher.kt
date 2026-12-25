@@ -14,7 +14,12 @@ import app.expensetracker.ocr.StatementRow
  */
 object StatementMatcher {
 
-    data class Result(val items: List<StatementItem>, val incoming: Int)
+    data class Result(
+        val items: List<StatementItem>,
+        val incoming: Int,
+        /** Payments per day that were paid straight back, so they are not in [items]. */
+        val refundedByDay: Map<java.time.LocalDate, Int> = emptyMap(),
+    )
 
     /** An expense already saved: its amount and, when known, the time it was paid. */
     data class Saved(val amountSatang: Long, val time: String?)
@@ -22,8 +27,9 @@ object StatementMatcher {
     /** [savedOn] returns what is already saved on an epoch day. */
     suspend fun match(rows: List<StatementRow>, savedOn: suspend (Long) -> List<Saved>): Result {
         val incoming = rows.count { it.incoming }
+        val refundedByDay = rows.filter { it.refunded && it.date != null }.groupingBy { it.date!! }.eachCount()
         val unique = rows
-            .filter { !it.incoming && it.date != null }
+            .filter { !it.incoming && !it.refunded && it.date != null }
             .distinctBy { listOf(it.date, it.time, it.amountSatang, it.name) }
 
         // Per day, pair every line with every saved expense it could be (same amount, time unknown or
@@ -52,6 +58,6 @@ object StatementMatcher {
             )
         }
         val newestFirst = items.sortedWith(compareByDescending<StatementItem> { it.date }.thenByDescending { it.time })
-        return Result(newestFirst, incoming)
+        return Result(newestFirst, incoming, refundedByDay)
     }
 }

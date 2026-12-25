@@ -125,6 +125,8 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Lines read from transaction-list screenshots, waiting to be ticked and added. */
     var statement by mutableStateOf<List<StatementItem>?>(null)
+    /** Per day, how many payments in the picture were paid straight back (shown in the import summary). */
+    var statementRefunds by mutableStateOf<Map<LocalDate, Int>>(emptyMap())
         private set
 
     /** One-line notices for the snackbar. */
@@ -220,7 +222,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             }
             importing = false
             addToQueue(batch.drafts)
-            if (matched.items.any { !it.alreadySaved }) statement = matched.items
+            if (matched.items.any { !it.alreadySaved }) { statementRefunds = matched.refundedByDay; statement = matched.items }
             importSummary(batch, matched)?.let { messages.tryEmit(it) }
         }
     }

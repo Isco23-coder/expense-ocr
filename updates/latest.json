@@ -1,8 +1,8 @@
 {
-  "versionCode": 39,
-  "versionName": "1.21.1",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.21.1.apk",
-  "sha256": "2bc00410896b824c9f5fe815d5fbad1c27a18f060ef441b750c84b0bead97cfd",
-  "size": 21926325,
-  "notes": ["Statement tables are now read word by word, so every row is found however the cells are grouped"]
+  "versionCode": 40,
+  "versionName": "1.22.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.22.0.apk",
+  "sha256": "1e889d264bd2b0e5d0cc29e451f880f5bf8537959b88d1fe95b0928506cc12d8",
+  "size": 21926329,
+  "notes": ["The statement import now shows each day's payment count: new, already saved and paid back"]
 }

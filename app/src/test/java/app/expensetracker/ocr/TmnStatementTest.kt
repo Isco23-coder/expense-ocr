@@ -39,7 +39,7 @@ class TmnStatementTest {
     }
 
     @Test fun readsTheTableRowByRow() {
-        val rows = StatementParser.parse(table(), LocalDate.of(2026, 12, 25))
+        val rows = StatementParser.parse(table(), LocalDate.of(2026, 12, 25)).filter { !it.refunded }
         // 6 payments out, minus the 201.00 that came straight back = 6 rows
         assertEquals(listOf(6000L, 36725L, 12700L, 6900L, 42500L), rows.map { it.amountSatang })
         assertEquals(listOf("14:12", "14:48", "18:06", "18:11", "01:35"), rows.map { it.time })
@@ -50,7 +50,7 @@ class TmnStatementTest {
     }
 
     @Test fun aRefundThatCameBackCancelsTheOriginal() {
-        val rows = StatementParser.parse(table(), LocalDate.of(2026, 12, 25))
+        val rows = StatementParser.parse(table(), LocalDate.of(2026, 12, 25)).filter { !it.refunded }
         assertTrue(rows.none { it.amountSatang == 20100L })
     }
 
@@ -77,7 +77,7 @@ class TmnStatementTest {
     }
 
     @Test fun cellsJoinedIntoOneLineStillGiveEveryRow() {
-        val rows = StatementParser.parse(mergedTable(), LocalDate.of(2026, 12, 25))
+        val rows = StatementParser.parse(mergedTable(), LocalDate.of(2026, 12, 25)).filter { !it.refunded }
         assertEquals(listOf(6000L, 36725L, 12700L, 6900L, 42500L), rows.map { it.amountSatang })
         assertEquals(listOf("14:12", "14:48", "18:06", "18:11", "01:35"), rows.map { it.time })
     }
@@ -122,11 +122,28 @@ class TmnStatementTest {
 
     @Test fun allTwentyTwoRowsGiveSeventeenExpenses() {
         for (merged in listOf(false, true)) {
-            val rows = StatementParser.parse(fullTable(merged), LocalDate.of(2026, 12, 25))
+            val rows = StatementParser.parse(fullTable(merged), LocalDate.of(2026, 12, 25)).filter { !it.refunded }
             // 19 payments out, 3 coming in; the 201.00 and 105.00 paid straight back cancel their payments (-2 out, -2 in).
             assertEquals("merged=$merged", 17 + 1, rows.size) // the 219.00 coming in hours later is still listed as incoming
             assertEquals(17, rows.count { !it.incoming })
             assertEquals(1, rows.count { it.incoming })
         }
+    }
+
+    @Test fun the25thHasSevenExpenses() {
+        for (merged in listOf(false, true)) {
+            val rows = StatementParser.parse(fullTable(merged), LocalDate.of(2026, 12, 25))
+                .filter { it.date == LocalDate.of(2026, 12, 25) && !it.incoming && !it.refunded }
+            // 8 payments out; the 105.00 was paid straight back, so 7 remain.
+            assertEquals("merged=$merged", listOf(4000L, 21900L, 42500L, 25900L, 29213L, 2000L, 14200L), rows.map { it.amountSatang })
+        }
+    }
+
+    @Test fun theMatcherCountsPaymentsPaidBackPerDay() {
+        val rows = StatementParser.parse(fullTable(false), LocalDate.of(2026, 12, 25))
+        val r = kotlinx.coroutines.runBlocking { app.expensetracker.importer.StatementMatcher.match(rows) { emptyList() } }
+        assertEquals(7, r.items.count { it.date == LocalDate.of(2026, 12, 25) })
+        assertEquals(1, r.refundedByDay[LocalDate.of(2026, 12, 25)])
+        assertEquals(1, r.refundedByDay[LocalDate.of(2026, 12, 24)])
     }
 }

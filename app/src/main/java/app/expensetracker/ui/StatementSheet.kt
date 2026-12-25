@@ -50,20 +50,20 @@ import app.expensetracker.model.Category
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatementSheet(items: List<StatementItem>, onAdd: (List<StatementItem>) -> Unit, onCancel: () -> Unit) {
+fun StatementSheet(items: List<StatementItem>, refunds: Map<java.time.LocalDate, Int>, onAdd: (List<StatementItem>) -> Unit, onCancel: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onCancel,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = BgColor,
         shape = RoundedCornerShape(16.dp),
     ) {
-        StatementReview(items, onAdd)
+        StatementReview(items, onAdd, refunds)
     }
 }
 
 /** The body of [StatementSheet]: the list of lines and the Add button. */
 @Composable
-fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> Unit) {
+fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> Unit, refunds: Map<java.time.LocalDate, Int> = emptyMap()) {
     val ticked = remember { mutableStateMapOf<Int, Boolean>().apply { items.forEach { put(it.key, !it.alreadySaved) } } }
     val cats = remember { mutableStateMapOf<Int, Category>().apply { items.forEach { put(it.key, it.category) } } }
     val chosen = items.filter { ticked[it.key] == true }.map { it.copy(category = cats.getValue(it.key)) }
@@ -76,6 +76,7 @@ fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> 
             else "All new. Tap a line to leave it out, tap the icon to change the category.",
             color = MutedColor, fontSize = 13.sp,
         )
+        DaySummary(items, refunds)
         LazyColumn(Modifier.heightIn(max = 460.dp)) {
             itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
                 Line(
@@ -150,5 +151,35 @@ private fun Line(
             money(item.amountSatang), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.graphicsLayer { this.alpha = alpha },
         )
+    }
+}
+
+/** One line per day: how many payments were made, and where each went (new, already saved, paid back). */
+@Composable
+private fun DaySummary(items: List<StatementItem>, refunds: Map<java.time.LocalDate, Int>) {
+    val days = (items.map { it.date } + refunds.keys).distinct().sortedDescending()
+    if (days.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardColor).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        days.forEach { day ->
+            val mine = items.filter { it.date == day }
+            val back = refunds[day] ?: 0
+            val saved = mine.count { it.alreadySaved }
+            val fresh = mine.size - saved
+            val parts = buildList {
+                add("$fresh new")
+                if (saved > 0) add("$saved already saved")
+                if (back > 0) add("$back paid back")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(day.shortLabel(), color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
+                Text(
+                    (mine.size + back).let { if (it == 1) "1 payment" else "$it payments" } + " · " + parts.joinToString(" · "),
+                    color = MutedColor, fontSize = 13.sp,
+                )
+            }
+        }
     }
 }
