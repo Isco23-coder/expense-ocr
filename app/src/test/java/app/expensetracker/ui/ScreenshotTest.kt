@@ -270,12 +270,12 @@ class ScreenshotTest {
     private fun pdfReview(problems: List<String>) = app.expensetracker.statement.PdfReview(
         rows = 214, from = LocalDate.of(2026, 12, 1), to = LocalDate.of(2026, 12, 25),
         missing = listOf(
-            Triple(25, "10:15", 27140L to null), Triple(25, "00:56", 23400L to "Maybe refunded: ฿234 came back 25 Dec 03:34"),
+            Triple(25, "10:15", 27140L to null),
             Triple(24, "22:45", 18800L to null), Triple(24, "15:41", 88900L to null),
         ).mapIndexed { i, (d, t, a) ->
             app.expensetracker.statement.PdfReview.Entry(StatementItem(i, LocalDate.of(2026, 12, d), t, if (i % 2 == 0) "Online payment" else "Card payment", a.first, Category.OTHER, false), a.second)
         },
-        check = listOf(app.expensetracker.statement.PdfReview.Entry(StatementItem(9, LocalDate.of(2026, 12, 25), "00:29", "PromptPay transfer", 4500, Category.OTHER, false), "Saved 25 Dec: Lunch")),
+        check = listOf(app.expensetracker.statement.PdfReview.Entry(StatementItem(8, LocalDate.of(2026, 12, 25), "00:56", "Card payment", 23400, Category.OTHER, false), "Maybe refunded: ฿234 came back 25 Dec 03:34"), app.expensetracker.statement.PdfReview.Entry(StatementItem(9, LocalDate.of(2026, 12, 25), "00:29", "PromptPay transfer", 4500, Category.OTHER, false), "Saved 25 Dec: Lunch")),
         saved = 193, paidBack = 5, moneyIn = 11, problems = problems, profile = "THB",
     )
 

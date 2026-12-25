@@ -196,9 +196,9 @@ fun PdfReviewBody(review: PdfReview, onAdd: (List<StatementItem>) -> Unit, onClo
         if (all.isNotEmpty()) LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 520.dp)) {
             if (review.check.isNotEmpty()) {
                 item(key = "check") {
-                    DayHead("Compare these first", null)
+                    DayHead("Check these first", null)
                     Text(
-                        "The same amount is already saved without a time, so it may be the same payment. Tick the ones that are really missing.",
+                        "These may be saved already or refunded, so they aren't ticked. Tick the ones you want to add.",
                         color = MutedColor, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
@@ -255,7 +255,7 @@ private fun Proof(r: PdfReview) {
         Text(
             "${r.rows} rows, ${r.from.shortLabel()} to ${r.to.shortLabel()}: " + buildList {
                 add("${r.missing.size} missing")
-                if (r.check.isNotEmpty()) add("${r.check.size} to compare")
+                if (r.check.isNotEmpty()) add("${r.check.size} to check")
                 add("${r.saved} already saved")
                 if (r.paidBack > 0) add("${r.paidBack} paid back")
                 if (r.moneyIn > 0) add("${r.moneyIn} money in")

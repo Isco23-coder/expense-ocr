@@ -14,7 +14,9 @@ data class PdfReview(
     val rows: Int,
     val from: LocalDate,
     val to: LocalDate,
+    /** Certainly not in the wallet: ticked. */
     val missing: List<Entry>,
+    /** In doubt (maybe saved, maybe refunded): shown first and never ticked. */
     val check: List<Entry>,
     val saved: Int,
     val paidBack: Int,
@@ -43,11 +45,12 @@ data class PdfReview(
                 when (m.state) {
                     LedgerMatcher.State.SAVED -> Unit
                     LedgerMatcher.State.CHECK -> check += Entry(item, "Saved ${day(LocalDate.ofEpochDay(m.hint!!.epochDay))}: $other")
-                    LedgerMatcher.State.MISSING -> missing += Entry(
-                        item,
-                        ledger.returnedLater[i]?.let { "Maybe refunded: ${money(r.amount)} came back ${day(it.toLocalDate())} " + "%02d:%02d".format(Locale.US, it.hour, it.minute) }
-                            ?: m.hint?.let { "Same amount also saved at ${it.time}" },
-                    )
+                    LedgerMatcher.State.MISSING -> {
+                        val hint = ledger.returnedLater[i]?.let { "Maybe refunded: ${money(r.amount)} came back ${day(it.toLocalDate())} " + "%02d:%02d".format(Locale.US, it.hour, it.minute) }
+                            ?: m.hint?.let { "Same amount also saved at ${it.time}" }
+                        // Any doubt goes to a person instead of being ticked for them.
+                        if (hint == null) missing += Entry(item, null) else check += Entry(item, hint)
+                    }
                 }
             }
             return PdfReview(

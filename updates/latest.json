@@ -1,8 +1,8 @@
 {
-  "versionCode": 43,
-  "versionName": "1.23.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.23.2.apk",
-  "sha256": "71409eba62a3dfb8e735b41e1c11f57168833c7192cd2f6256879c4a25cdca2d",
+  "versionCode": 44,
+  "versionName": "1.23.3",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.23.3.apk",
+  "sha256": "f448c9394eeeaf7f4ebbc7d69c705b2fcf1bde9e0acce71d8098134767f738ee",
   "size": 28415497,
-  "notes": ["Updates continue where they stopped when the connection drops", "Clearer message when the phone can't reach the update server", "Settings no longer runs under the clock"]
+  "notes": ["Statement import: payments the app isn't sure about are listed first and no longer ticked for you"]
 }

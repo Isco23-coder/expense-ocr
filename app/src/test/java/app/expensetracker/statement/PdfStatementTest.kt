@@ -29,11 +29,12 @@ class PdfStatementTest {
         val r = PdfReview.of(l, emptyList(), "THB")
         val byDay = r.missing.groupBy { it.item.date }.mapValues { (_, v) -> v.size to v.sumOf { it.item.amountSatang } }
         assertEquals(17 to 328650L, byDay[dec(24)])
-        assertEquals(7 to 138840L, byDay[dec(25)])
+        assertEquals(6 to 115440L, byDay[dec(25)])
         assertEquals(2, r.paidBack)
         assertEquals(4, r.moneyIn)
         assertEquals(r.rows, r.missing.size + r.check.size + r.saved + r.paidBack + r.moneyIn)
-        val late = r.missing.single { it.item.time == "00:56" }
+        val late = r.check.single()
+        assertEquals("00:56", late.item.time)
         assertEquals("Maybe refunded: ฿234 came back 25 Dec 03:34", late.hint)
     }
 
@@ -89,7 +90,7 @@ class PdfStatementTest {
     @Test fun onlyTheMissingOnesComeBack() {
         val l = ledger("stm-real.pdf")
         // Save everything except the 188.00 and the 45.00, as the app does.
-        val all = PdfReview.of(l, emptyList(), "THB").missing.map { it.item }
+        val all = PdfReview.of(l, emptyList(), "THB").let { it.missing + it.check }.map { it.item }
         val have = all.filter { it.amountSatang != 18800L && it.amountSatang != 4500L }
             .map { LedgerMatcher.Saved(it.amountSatang, it.date.toEpochDay(), it.time, it.name) }
         val r = PdfReview.of(l, have, "THB")
@@ -103,10 +104,10 @@ class PdfStatementTest {
     @Test fun anExpenseWithoutATimeIsAskedAboutNotSkipped() {
         val l = ledger("stm-real.pdf")
         val r = PdfReview.of(l, listOf(saved(25, 4500, null, "Lunch")), "THB")
-        assertEquals(4500L, r.check.single().item.amountSatang)
-        assertEquals("Saved 25 Dec: Lunch", r.check.single().hint)
+        assertEquals(4500L, r.check.single { it.item.amountSatang == 4500L }.item.amountSatang)
+        assertEquals("Saved 25 Dec: Lunch", r.check.single { it.item.amountSatang == 4500L }.hint)
         // Paid 00:29, written down under the evening before.
-        assertEquals(4500L, PdfReview.of(l, listOf(saved(24, 4500, null)), "THB").check.single().item.amountSatang)
+        assertEquals(4500L, PdfReview.of(l, listOf(saved(24, 4500, null)), "THB").check.single { it.item.time == "00:29" }.item.amountSatang)
     }
 
     @Test fun oneSavedExpenseAnswersForOnePayment() {
@@ -116,7 +117,7 @@ class PdfStatementTest {
         assertEquals(1, r.saved)
         assertEquals(listOf("11:05"), r.missing.filter { it.item.amountSatang == 10000L }.map { it.item.time })
         // Another time is another payment, but it is pointed out.
-        val other = PdfReview.of(l, listOf(saved(25, 4500, "18:00")), "THB").missing.single { it.item.amountSatang == 4500L }
+        val other = PdfReview.of(l, listOf(saved(25, 4500, "18:00")), "THB").check.single { it.item.amountSatang == 4500L }
         assertEquals("Same amount also saved at 18:00", other.hint)
     }
 
