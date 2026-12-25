@@ -146,4 +146,35 @@ class TmnStatementTest {
         assertEquals(1, r.refundedByDay[LocalDate.of(2026, 12, 25)])
         assertEquals(1, r.refundedByDay[LocalDate.of(2026, 12, 24)])
     }
+
+    /** One row whose minus sign was lost by the OCR is still a payment, because the balance went down. */
+    @Test fun aLostMinusSignStillReadsAsMoneyOut() {
+        fun row(y: Int, dt: String, amt: String, before: String, after: String) = listOf(
+            l(dt, 30, 177, y), l("เงินออก", 202, 246, y), l(amt, 307, 360, y),
+            l("prepaidcard_master", 465, 700, y), l(before, 740, 800, y), l(after, 830, 892, y),
+        )
+        val lines = row(407, "24/12/2026 22:45:32", "188.00", "1,900.00", "1,712.00") +
+            row(446, "24/12/2026 23:33:44", "-124.00", "1,712.00", "1,588.00")
+        val rows = StatementParser.parse(lines, LocalDate.of(2026, 12, 25))
+        assertEquals(listOf(18800L, 12400L), rows.filter { !it.incoming }.map { it.amountSatang })
+    }
+
+    private fun messyScan(): List<OcrLine> = javaClass.getResource("/tmn-messy-scan.txt")!!.readText().lines().filter { it.isNotBlank() }.map { ln ->
+        val (box, text) = ln.split("\t", limit = 2)
+        val (a, b, c, d) = box.split(",").map { it.toInt() }
+        OcrLine(text, a, b, c, d)
+    }
+
+    /** Made-up rows with the marks a phone really produced: stray "|" before dates and after numbers, and "2.266.36" for "2,266.36". */
+    @Test fun aMessyScanGivesEveryPayment() {
+        val rows = StatementParser.parse(messyScan(), LocalDate.of(2026, 12, 25)).filter { !it.refunded && !it.incoming }
+        assertEquals(
+            listOf(5500L, 34250L, 88900L, 13100L, 3500L, 7200L, 19800L, 21600L, 18800L, 12400L),
+            rows.filter { it.date == LocalDate.of(2026, 12, 24) }.map { it.amountSatang },
+        )
+        assertEquals(
+            listOf(4500L, 23400L, 41000L, 26500L, 27140L, 2600L, 13700L),
+            rows.filter { it.date == LocalDate.of(2026, 12, 25) }.map { it.amountSatang },
+        )
+    }
 }

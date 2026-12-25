@@ -1,5 +1,11 @@
 package app.expensetracker
 
+import app.expensetracker.ocr.ScanLog
+import app.expensetracker.statement.PdfText
+import app.expensetracker.statement.PdfReview
+import app.expensetracker.statement.PdfLedger
+import app.expensetracker.statement.PdfImportState
+import app.expensetracker.statement.LedgerMatcher
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -98,6 +104,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
         if (c != profile) {
             if (queue.isNotEmpty()) cancelAll()
             statement = null
+            closePdf()
             profile = c
             Money.currency = c
             profileFlow.value = c
@@ -128,6 +135,12 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     /** Per day, how many payments in the picture were paid straight back (shown in the import summary). */
     var statementRefunds by mutableStateOf<Map<LocalDate, Int>>(emptyMap())
         private set
+
+    /** The statement PDF being imported, or null. */
+    var pdf by mutableStateOf<PdfImportState?>(null)
+        private set
+    private var pdfBytes: ByteArray? = null
+    private var pdfJob: Job? = null
 
     /** One-line notices for the snackbar. */
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -265,6 +278,98 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeStatement() {
         statement = null
+    }
+
+    // ---------- statement PDF ----------
+
+    /** Opens a statement file. It is held in memory only while it is being reviewed. */
+    fun openPdf(uri: Uri) {
+        if (needsSetup) return
+        if (profile != Currency.THB) {
+            pdf = PdfImportState.Failed("TrueMoney statements are in baht. Switch to the Baht wallet first, then import it again.")
+            return
+        }
+        pdf = PdfImportState.Reading
+        pdfJob?.cancel()
+        pdfJob = viewModelScope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            if (bytes == null) {
+                pdf = PdfImportState.Failed("The file couldn't be opened. Save it to your phone and try again.")
+                return@launch
+            }
+            pdfBytes = bytes
+            readPdf(bytes, "")
+        }
+    }
+
+    fun unlockPdf(password: String) {
+        val bytes = pdfBytes ?: return closePdf()
+        pdf = PdfImportState.Reading
+        pdfJob?.cancel()
+        pdfJob = viewModelScope.launch { readPdf(bytes, password) }
+    }
+
+    private suspend fun readPdf(bytes: ByteArray, password: String) {
+        val app = getApplication<Application>()
+        val book = profile.code
+        val next = withContext(Dispatchers.IO) {
+            try {
+                val pages = PdfText.read(app, bytes, password)
+                val ledger = PdfLedger.parse(pages)
+                if (ledger.rows.isEmpty() || ledger.problems.isNotEmpty()) ScanLog.writeText(app, PdfLedger.maskedLayout(pages))
+                if (ledger.rows.isEmpty()) PdfImportState.Failed(
+                    if (pages.all { it.isEmpty() }) "This PDF is made of pictures, so its text can't be read exactly. Download the statement from the TrueMoney app instead."
+                    else "No TrueMoney payment table was found in this PDF. If it is a TrueMoney statement, use Copy last scan in Settings and send it to the developer. Names and amounts are masked."
+                ) else {
+                    // A day of margin on both sides, for payments around midnight.
+                    val from = ledger.rows.minOf { it.at }.toLocalDate().toEpochDay() - 1
+                    val to = ledger.rows.maxOf { it.at }.toLocalDate().toEpochDay() + 1
+                    val saved = dao.savedBetween(from, to, book).map { LedgerMatcher.Saved(it.amountSatang, it.epochDay, it.paidTime(), it.note) }
+                    PdfImportState.Ready(PdfReview.of(ledger, saved, book))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: PdfText.PasswordNeeded) {
+                PdfImportState.Password(wrong = password.isNotEmpty())
+            } catch (e: Throwable) {
+                PdfImportState.Failed("This PDF couldn't be read (${e.javaClass.simpleName}). Download it again and retry.")
+            }
+        }
+        if (next !is PdfImportState.Password) pdfBytes = null
+        pdf = next
+    }
+
+    /** Saves the ticked payments, all together or not at all. */
+    fun savePdf(review: PdfReview, chosen: List<StatementItem>) {
+        if (pdf == null || chosen.isEmpty()) return
+        closePdf()
+        viewModelScope.launch {
+            val ok = runCatching {
+                dao.insertAll(chosen.map {
+                    Expense(
+                        amountSatang = it.amountSatang, category = it.category.name, epochDay = it.date.toEpochDay(),
+                        note = it.name, time = it.time, profile = review.profile,
+                    )
+                })
+            }
+            if (ok.isFailure) {
+                messages.tryEmit("Nothing was saved: ${ok.exceptionOrNull()}")
+                return@launch
+            }
+            saved.tryEmit(chosen.sumOf { it.amountSatang })
+            messages.tryEmit("Added ${chosen.size} from the statement")
+            val latest = chosen.maxOf { it.date }
+            selectedDate = latest
+            month = YearMonth.from(latest)
+        }
+    }
+
+    fun closePdf() {
+        pdfJob?.cancel()
+        pdfBytes = null
+        pdf = null
     }
 
     /** Puts every waiting notification payment into the review queue. */

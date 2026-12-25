@@ -25,5 +25,9 @@ object ScanLog {
         runCatching { file(context).writeText(format(scan, result, currency, version).take(20_000)) }
     }
 
+    fun writeText(context: Context, text: String) {
+        runCatching { file(context).writeText(text.take(40_000)) }
+    }
+
     fun read(context: Context): String? = runCatching { file(context).takeIf { it.isFile }?.readText() }.getOrNull()
 }

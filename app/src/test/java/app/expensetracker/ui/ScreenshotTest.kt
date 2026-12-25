@@ -266,4 +266,37 @@ class ScreenshotTest {
             SwipeDeckBody(d, 12, 12, 0, 0, false, { _, _, _ -> }, {}, {}, {}, {})
         } }
     }
+
+    private fun pdfReview(problems: List<String>) = app.expensetracker.statement.PdfReview(
+        rows = 214, from = LocalDate.of(2026, 12, 1), to = LocalDate.of(2026, 12, 25),
+        missing = listOf(
+            Triple(25, "10:15", 27140L to null), Triple(25, "00:56", 23400L to "Same amount came back 25 Dec 03:34"),
+            Triple(24, "22:45", 18800L to null), Triple(24, "15:41", 88900L to null),
+        ).mapIndexed { i, (d, t, a) ->
+            app.expensetracker.statement.PdfReview.Entry(StatementItem(i, LocalDate.of(2026, 12, d), t, if (i % 2 == 0) "Online payment" else "Card payment", a.first, Category.OTHER, false), a.second)
+        },
+        check = listOf(app.expensetracker.statement.PdfReview.Entry(StatementItem(9, LocalDate.of(2026, 12, 25), "00:29", "PromptPay transfer", 4500, Category.OTHER, false), "Saved 25 Dec: Lunch")),
+        saved = 193, paidBack = 5, moneyIn = 11, problems = problems, profile = "THB",
+    )
+
+    @Composable
+    private fun PdfSheet(content: @Composable () -> Unit) = CompositionLocalProvider(LocalInspectionMode provides true) {
+        ExpenseTheme {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.BottomCenter) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(BgColor).padding(top = 22.dp)) { content() }
+            }
+        }
+    }
+
+    @Test fun pdfReview() = paparazzi.snapshot { PdfSheet { PdfReviewBody(pdfReview(emptyList()), {}, {}) } }
+
+    @Test fun pdfReviewNavyProblem() = paparazzi.snapshot {
+        themed(NavyTheme) {
+            PdfSheet { PdfReviewBody(pdfReview(listOf("The balance jumps by ฿188.00 between 24/12 19:56 and 24/12 22:46 (page 14). A row may be missing there.")), {}, {}) }
+        }
+    }
+
+    @Test fun pdfPassword() = paparazzi.snapshot { CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme { PdfPasswordDialog(true, {}, {}) } } }
+
+    @Test fun importChoice() = paparazzi.snapshot { PdfSheet { ImportChoice({}, {}) } }
 }

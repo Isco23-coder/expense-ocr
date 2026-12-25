@@ -63,7 +63,8 @@ object StatementParser {
 
     private val dateWord = Regex("""^(\d{1,2})/(\d{1,2})/(\d{4})$""")
     private val timeWord = Regex("""^(\d{1,2}):(\d{2})(?::\d{2})?$""")
-    private val plainNumber = Regex("""^([+\-−–])?(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})$""")
+    // The recogniser sometimes reads a thousands comma as a full stop ("2.266.36"): the last separator is the decimal point.
+    private val plainNumber = Regex("""^([+\-−–])?(\d{1,3}(?:[.,]\d{3})+|\d{1,7})[.,](\d{2})$""")
 
     /**
      * Every word with its own position. The recogniser may join neighbouring table cells into one line
@@ -71,8 +72,8 @@ object StatementParser {
      * placed by its share of the line's width.
      */
     internal fun words(lines: List<OcrLine>): List<OcrLine> = lines.filter { it.text.isNotBlank() }.flatMap { l ->
-        val text = l.text.trim().replace(Regex("""([+\-−–])\s+(?=\d)"""), "$1")
-        val parts = Regex("""\S+""").findAll(text).toList()
+        val text = l.text.trim().trim('|', '¦', ' ').replace(Regex("""([+\-−–])\s+(?=\d)"""), "$1")
+        val parts = Regex("""[^\s|¦]+""").findAll(text).toList()
         if (parts.size <= 1) listOf(l.copy(text = text)) else {
             val w = (l.right - l.left).toFloat()
             parts.map { m ->
@@ -97,6 +98,10 @@ object StatementParser {
             else -> raw.replace('_', ' ').trim().take(40)
         }
     }
+
+    private fun balanceOf(text: String): Long = plainNumber.matchEntire(text)?.let {
+        it.groupValues[2].replace(",", "").replace(".", "").toLong() * 100 + it.groupValues[3].toLong()
+    } ?: 0L
 
     /**
      * A statement PDF opened on the phone (TrueMoney "Statement of Account"): each row starts with
@@ -127,12 +132,19 @@ object StatementParser {
             if (numbers.size < 3) return@mapIndexedNotNull null
             val amountWord = numbers[numbers.size - 3]
             val am = plainNumber.matchEntire(amountWord.text)!!
-            val satang = am.groupValues[2].replace(",", "").toLong() * 100 + am.groupValues[3].toLong()
+            val satang = am.groupValues[2].replace(",", "").replace(".", "").toLong() * 100 + am.groupValues[3].toLong()
             val firstBalanceLeft = numbers[numbers.size - 2].left
             val detail = band.filter { w -> w.left >= amountWord.right - w.height && w.right <= firstBalanceLeft + w.height && !plainNumber.matches(w.text) }
                 .sortedWith(compareBy({ it.centerY / (d.height * 1.2f).toInt().coerceAtLeast(1) }, { it.left }))
                 .joinToString(" ") { it.text }
-            Raw(at, friendlyDetail(detail), satang, am.groupValues[1].isEmpty() || am.groupValues[1] == "+")
+            // The balance columns tell the direction even when the OCR drops the minus sign: money out
+            // lowers the balance, money in raises it. A sign is only trusted when the balances disagree.
+            val before = balanceOf(numbers[numbers.size - 2].text)
+            val after = balanceOf(numbers[numbers.size - 1].text)
+            val delta = after - before
+            val incoming = if (kotlin.math.abs(delta) == satang && satang != 0L) delta > 0
+            else am.groupValues[1].isEmpty() || am.groupValues[1] == "+"
+            Raw(at, friendlyDetail(detail), satang, incoming)
         }
         if (raws.size < 2) return emptyList()
         val ordered = raws.sortedBy { it.at }

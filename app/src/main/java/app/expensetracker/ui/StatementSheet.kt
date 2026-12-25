@@ -79,7 +79,7 @@ fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> 
         DaySummary(items, refunds)
         LazyColumn(Modifier.heightIn(max = 460.dp)) {
             itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
-                Line(
+                StatementLine(
                     item = item,
                     category = cats.getValue(item.key),
                     on = ticked[item.key] == true,
@@ -108,15 +108,16 @@ fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> 
 }
 
 @Composable
-private fun Line(
+internal fun StatementLine(
     item: StatementItem,
     category: Category,
     on: Boolean,
     onToggle: () -> Unit,
     onCategory: () -> Unit,
     modifier: Modifier = Modifier,
+    hint: String? = null,
 ) {
-    val alpha by animateFloatAsState(if (on) 1f else 0.45f, label = "a")
+    val alpha by animateFloatAsState(if (on || hint != null) 1f else 0.45f, label = "a")
     val box by animateColorAsState(if (on) Accent else Card2Color, label = "box")
     val tint by animateColorAsState(category.color, label = "cat")
     Row(
@@ -146,6 +147,7 @@ private fun Line(
                 color = MutedColor, fontSize = 12.sp,
             )
             if (item.alreadySaved) Text("Already saved", color = Warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (hint != null) Text(hint, color = Warn, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Text(
             money(item.amountSatang), color = TextColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,

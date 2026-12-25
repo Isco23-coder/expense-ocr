@@ -80,6 +80,10 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE epochDay = :day AND profile = :profile")
     suspend fun savedOn(day: Long, profile: String): List<Expense>
 
+    @Query("SELECT * FROM expenses WHERE epochDay BETWEEN :from AND :to AND profile = :profile")
+    suspend fun savedBetween(from: Long, to: Long, profile: String): List<Expense>
+
+    /** All of them or none: one transaction. */
     @Insert
     suspend fun insertAll(expenses: List<Expense>)
 

@@ -127,6 +127,10 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_BATCH)) { uris ->
         vm.enqueue(uris)
     }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.openPdf(uri)
+    }
+    var importChoice by remember { mutableStateOf(false) }
     val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         settings = false
         if (uri != null) vm.restore(uri)
@@ -240,9 +244,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             ActionPill(
                 onSnapBounds = { snapRect = it },
                 busy = vm.importing,
-                onScreenshot = {
-                    pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
+                onScreenshot = { importChoice = true },
                 onCamera = {
                     val uri = newCameraUri(context)
                     cameraUri = uri
@@ -302,6 +304,12 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
         }
     }
     viewing?.let { e -> ExpenseDetail(e, onDismiss = { viewing = null }, onDelete = { delete(e) }, from = remember(e) { RowOrigin.take() }) }
+    if (importChoice) ImportChoiceSheet(
+        onPictures = { importChoice = false; pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onPdf = { importChoice = false; pickPdf.launch(arrayOf("application/pdf")) },
+        onDismiss = { importChoice = false },
+    )
+    vm.pdf?.let { key(it) { PdfImportFlow(it, onPassword = vm::unlockPdf, onAdd = vm::savePdf, onClose = vm::closePdf) } }
     if (settings) {
         var shopCount by remember { mutableIntStateOf(app.expensetracker.ocr.ShopMemory.count(context)) }
         SettingsSheet(

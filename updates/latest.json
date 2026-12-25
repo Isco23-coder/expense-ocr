@@ -1,8 +1,8 @@
 {
-  "versionCode": 40,
-  "versionName": "1.22.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.22.0.apk",
-  "sha256": "1e889d264bd2b0e5d0cc29e451f880f5bf8537959b88d1fe95b0928506cc12d8",
-  "size": 21926329,
-  "notes": ["The statement import now shows each day's payment count: new, already saved and paid back"]
+  "versionCode": 41,
+  "versionName": "1.23.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.23.0.apk",
+  "sha256": "f1f817e64c715df415f07916398462aca1227723efb1c13c1697dc1ce977e52f",
+  "size": 28399113,
+  "notes": ["Import a whole TrueMoney statement PDF, locked ones too: tap Import, then Statement PDF", "Every balance is checked, and only payments you haven't recorded come back", "Screenshots of statements: rows with stray marks are no longer lost"]
 }

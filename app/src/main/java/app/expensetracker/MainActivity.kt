@@ -49,6 +49,12 @@ class MainActivity : ComponentActivity() {
     /** Pictures shared into the app from another app go straight into the review queue. */
     private fun handleShare(intent: Intent?) {
         if (intent == null) return
+        if (intent.type == "application/pdf" && intent.action == Intent.ACTION_SEND) {
+            val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: intent.clipData?.getItemAt(0)?.uri
+            uri?.let(vm::openPdf)
+            intent.action = null
+            return
+        }
         if (intent.type?.startsWith("image/") != true) return
         val uris: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND ->
