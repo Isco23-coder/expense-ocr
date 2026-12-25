@@ -1,5 +1,7 @@
 package app.expensetracker.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.heightIn
 import app.expensetracker.model.Currency
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -118,6 +120,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var viewing by remember { mutableStateOf<Expense?>(null) }
+    var snapRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var jumpPicker by remember { mutableStateOf(false) }
     var wallets by remember { mutableStateOf(false) }
 
@@ -235,6 +238,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
                 )
             }
             ActionPill(
+                onSnapBounds = { snapRect = it },
                 busy = vm.importing,
                 onScreenshot = {
                     pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -272,6 +276,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
         var dismissed by remember { mutableStateOf(false) }
         LaunchedEffect(vm.importing) { if (vm.importing) dismissed = false }
         if (!dismissed) BlobStage(
+            from = snapRect,
             result = slipDraft?.let { d -> BlobResult(d.prefill?.amountSatang ?: d.scanned?.amountSatang, d.prefill?.category ?: d.scanned?.category, d.prefill?.date ?: d.scanned?.date) },
             importing = vm.importing,
             onDone = { slipDraft?.let { staged = it.id } },
@@ -296,7 +301,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
             )
         }
     }
-    viewing?.let { e -> ExpenseDetail(e, onDismiss = { viewing = null }, onDelete = { delete(e) }) }
+    viewing?.let { e -> ExpenseDetail(e, onDismiss = { viewing = null }, onDelete = { delete(e) }, from = remember(e) { RowOrigin.take() }) }
     if (settings) {
         var shopCount by remember { mutableIntStateOf(app.expensetracker.ocr.ShopMemory.count(context)) }
         SettingsSheet(
@@ -362,7 +367,7 @@ internal fun Header(tab: Tab, wallet: Currency, onWallet: () -> Unit, onTab: (Ta
 
 /** Bottom buttons over the deck: type it, pick a picture, or snap a receipt. */
 @Composable
-internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () -> Unit, onManual: () -> Unit) {
+internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () -> Unit, onManual: () -> Unit, onSnapBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, BgColor, BgColor)))
             .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp),
@@ -372,7 +377,7 @@ internal fun ActionPill(busy: Boolean, onScreenshot: () -> Unit, onCamera: () ->
             BarCell("Import", Icons.Rounded.Upload, Modifier.weight(1f), enabled = !busy, onClick = onScreenshot)
         }
         Spacer(Modifier.height(10.dp))
-        BarCell("Snap a slip", Icons.Rounded.CameraAlt, Modifier.fillMaxWidth(), primary = true, busy = busy, enabled = !busy, onClick = onCamera)
+        BarCell("Snap a slip", Icons.Rounded.CameraAlt, Modifier.fillMaxWidth().onGloballyPositioned { onSnapBounds(it.boundsInRoot()) }, primary = true, busy = busy, enabled = !busy, onClick = onCamera)
     }
 }
 

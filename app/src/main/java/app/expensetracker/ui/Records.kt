@@ -1,5 +1,7 @@
 package app.expensetracker.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
@@ -92,6 +94,7 @@ fun DayHeader(label: String, total: Long, modifier: Modifier = Modifier) {
 @Composable
 fun TimelineRow(label: String, e: Expense, onClick: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val cat = Category.of(e.category)
+    var rowBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val latestDelete by androidx.compose.runtime.rememberUpdatedState(onDelete)
     val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
@@ -131,7 +134,9 @@ fun TimelineRow(label: String, e: Expense, onClick: () -> Unit, onDelete: () -> 
             },
         ) {
             Row(
-                Modifier.fillMaxWidth().background(CardColor).bouncyClick(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().background(CardColor)
+                    .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+                    .bouncyClick(onClick = { RowOrigin.rect = rowBounds; onClick() }).padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -178,4 +183,10 @@ fun DayBars(
             }
         }
     }
+}
+
+/** Where the row that was just tapped sits on screen, so the record can open out of it. Read once, then cleared. */
+object RowOrigin {
+    var rect: androidx.compose.ui.geometry.Rect? = null
+    fun take(): androidx.compose.ui.geometry.Rect? = rect.also { rect = null }
 }

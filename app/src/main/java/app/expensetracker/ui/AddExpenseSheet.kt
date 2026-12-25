@@ -1,5 +1,10 @@
 package app.expensetracker.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -308,15 +313,50 @@ fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) ->
     }
 }
 
-/** Full view of one expense with its receipt picture. */
+/** Full view of one expense with its receipt picture. It grows out of the row it was opened from, when known. */
 @Composable
-fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
+fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit, from: androidx.compose.ui.geometry.Rect? = null) {
     val cat = Category.of(e.category)
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val still = androidx.compose.ui.platform.LocalInspectionMode.current
+    val reveal = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (still) 1f else 0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        reveal.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
+    }
+    val close: () -> Unit = {
+        scope.launch {
+            reveal.animateTo(0f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            onDismiss()
+        }
+    }
+    var cardRect by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f * reveal.value))
+                .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = close),
+            contentAlignment = Alignment.Center,
+        ) {
         Column(
-            Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardColor).padding(16.dp),
+            Modifier.padding(20.dp).fillMaxWidth()
+                .onGloballyPositioned { cardRect = it.boundsInRoot() }
+                .graphicsLayer {
+                    val r = reveal.value
+                    val to = cardRect
+                    if (to == null) { alpha = 0f; return@graphicsLayer }
+                    if (from != null && !from.isEmpty && to.width > 0f && to.height > 0f) {
+                        scaleX = androidx.compose.ui.util.lerp(from.width / to.width, 1f, r)
+                        scaleY = androidx.compose.ui.util.lerp(from.height / to.height, 1f, r)
+                        translationX = androidx.compose.ui.util.lerp(from.center.x - to.center.x, 0f, r)
+                        translationY = androidx.compose.ui.util.lerp(from.center.y - to.center.y, 0f, r)
+                    } else {
+                        scaleX = 0.92f + 0.08f * r; scaleY = 0.92f + 0.08f * r; alpha = r
+                    }
+                }
+                .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
+                .clip(RoundedCornerShape(16.dp)).background(CardColor).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+          Column(Modifier.graphicsLayer { alpha = if (from != null) ((reveal.value - 0.35f) / 0.65f).coerceIn(0f, 1f) else 1f }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (e.imagePath != null) {
                 AsyncImage(
                     File(e.imagePath), contentDescription = "Receipt", contentScale = ContentScale.Fit,
@@ -351,12 +391,14 @@ fun ExpenseDetail(e: Expense, onDismiss: () -> Unit, onDelete: () -> Unit) {
                     Text("Delete")
                 }
                 Button(
-                    onClick = onDismiss,
+                    onClick = close,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Close", fontWeight = FontWeight.SemiBold) }
             }
+          }
+        }
         }
     }
 }

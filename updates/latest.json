@@ -1,8 +1,8 @@
 {
-  "versionCode": 37,
-  "versionName": "1.20.1",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.20.1.apk",
-  "sha256": "f5c6d7adc9d6cb1a4eda22e4e32c010030f13b173275fd9cf7d2ee45a1c4fea9",
-  "size": 21926329,
-  "notes": ["Bank statement tables (TrueMoney PDF) are read row by row with the right date, time and details", "Payments paid back for the same amount cancel out", "Duplicate checks now compare the time as well as the amount"]
+  "versionCode": 38,
+  "versionName": "1.21.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.21.0.apk",
+  "sha256": "1a5688334e5afbd31c48d1c2cb4e6f9d7ba4caccb1e6ce2b96a91892ef066fa0",
+  "size": 21926325,
+  "notes": ["A slip now starts as the Snap button itself and turns into the reading circle", "Tap a record and its card grows out of the row"]
 }

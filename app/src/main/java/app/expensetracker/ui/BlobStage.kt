@@ -67,7 +67,7 @@ class BlobResult(val amountSatang: Long?, val category: Category?, val date: Loc
  * Tap anywhere to skip ahead once the result is in.
  */
 @Composable
-fun BlobStage(result: BlobResult?, importing: Boolean, onDone: () -> Unit, onGone: () -> Unit) {
+fun BlobStage(result: BlobResult?, importing: Boolean, onDone: () -> Unit, onGone: () -> Unit, from: androidx.compose.ui.geometry.Rect? = null) {
     val morph = remember { Animatable(0f) }
     val ring = remember { Animatable(0f) }
     val check = remember { Animatable(0f) }
@@ -91,14 +91,16 @@ fun BlobStage(result: BlobResult?, importing: Boolean, onDone: () -> Unit, onGon
     val spin by rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "a")
     val breathe by rememberInfiniteTransition(label = "br").animateFloat(1f, 1.07f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "b")
     Dialog(onDismissRequest = { if (result != null) done() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        BlobStageBody(result, morph.value, spin, ring.value, check.value, card.value, breathe) { if (result != null) done() }
+        BlobStageBody(result, morph.value, spin, ring.value, check.value, card.value, breathe, from) { if (result != null) done() }
     }
 }
 
 @Composable
 internal fun BlobStageBody(
-    result: BlobResult?, morph: Float, spin: Float, ring: Float, check: Float, card: Float, breathe: Float, onTap: () -> Unit,
+    result: BlobResult?, morph: Float, spin: Float, ring: Float, check: Float, card: Float, breathe: Float,
+    from: androidx.compose.ui.geometry.Rect? = null, onTap: () -> Unit,
 ) {
+    val dens = androidx.compose.ui.platform.LocalDensity.current
     BoxWithConstraints(
         Modifier.fillMaxSize().background(BlobDim.copy(alpha = BlobDim.alpha * morph))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap),
@@ -106,23 +108,25 @@ internal fun BlobStageBody(
         val w = maxWidth
         val h = maxHeight
         // Where the shape is: the Snap button, then a circle in the middle, then a card around it.
-        val pillW = w - 40.dp
-        val pillH = 54.dp
+        // The shape starts exactly where the Snap button is, when its position is known.
+        val pillW = from?.let { with(dens) { it.width.toDp() } } ?: (w - 40.dp)
+        val pillH = from?.let { with(dens) { it.height.toDp() } } ?: 54.dp
+        val pillCx = from?.let { with(dens) { it.center.x.toDp() } } ?: (w / 2)
         val circle = 88.dp
         val cardW = minOf(w - 56.dp, 320.dp)
         val cardH = 176.dp
         val centerY = h * 0.42f
-        val pillTop = h - pillH - 24.dp
+        val pillTop = from?.let { with(dens) { it.top.toDp() } } ?: (h - pillH - 24.dp)
         fun shape(m: Float, c: Float): List<Dp> {
             val sw = lerp(pillW, circle, m.coerceIn(0f, 1f))
             val sh = lerp(pillH, circle, m.coerceIn(0f, 1f))
-            val cx = w / 2
+            val cx = lerp(pillCx, w / 2, m.coerceIn(0f, 1f))
             val cy = lerp(pillTop + pillH / 2, centerY, m.coerceIn(0f, 1f))
             val fw = lerp(sw, cardW, c); val fh = lerp(sh, cardH, c)
             return listOf(cx - fw / 2, cy - fh / 2, fw, fh)
         }
         val (x, y, bw, bh) = shape(morph, card)
-        val radius = minOf(bh / 2, lerp(60.dp, 28.dp, card))
+        val radius = minOf(bh / 2, lerp(lerp(20.dp, circle / 2, morph.coerceIn(0f, 1f)), 28.dp, card))
         val ringAlpha = (morph * (1f - check)).coerceIn(0f, 1f) * (1f - card)
         val pulse = if (result == null && card == 0f) breathe else 1f
 
