@@ -4,6 +4,7 @@ import app.expensetracker.importer.StatementItem
 import app.expensetracker.model.Category
 import app.expensetracker.ocr.ReceiptReader
 import app.expensetracker.ocr.StatementParser
+import app.expensetracker.ui.money
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -44,7 +45,7 @@ data class PdfReview(
                     LedgerMatcher.State.CHECK -> check += Entry(item, "Saved ${day(LocalDate.ofEpochDay(m.hint!!.epochDay))}: $other")
                     LedgerMatcher.State.MISSING -> missing += Entry(
                         item,
-                        ledger.returnedLater[i]?.let { "Same amount came back ${day(it.toLocalDate())} %02d:%02d".format(Locale.US, it.hour, it.minute) }
+                        ledger.returnedLater[i]?.let { "Maybe refunded: ${money(r.amount)} came back ${day(it.toLocalDate())} " + "%02d:%02d".format(Locale.US, it.hour, it.minute) }
                             ?: m.hint?.let { "Same amount also saved at ${it.time}" },
                     )
                 }

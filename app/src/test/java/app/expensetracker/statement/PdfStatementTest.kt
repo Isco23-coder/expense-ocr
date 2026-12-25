@@ -34,7 +34,7 @@ class PdfStatementTest {
         assertEquals(4, r.moneyIn)
         assertEquals(r.rows, r.missing.size + r.check.size + r.saved + r.paidBack + r.moneyIn)
         val late = r.missing.single { it.item.time == "00:56" }
-        assertEquals("Same amount came back 25 Dec 03:34", late.hint)
+        assertEquals("Maybe refunded: ฿234 came back 25 Dec 03:34", late.hint)
     }
 
     @Test fun openFile() = checkReal(ledger("stm-real.pdf"))
