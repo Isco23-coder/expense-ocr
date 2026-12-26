@@ -34,4 +34,9 @@ data class StatementItem(
     val category: Category,
     /** An expense with this amount is already saved on this day. */
     val alreadySaved: Boolean,
+    /** Why the app isn't sure about this one. Such a line starts unticked. */
+    val hint: String? = null,
 )
+
+/** An expense in the wallet whose money came back. It is only removed when the person says so. */
+data class RefundedSaved(val id: Long, val name: String, val amountSatang: Long, val date: LocalDate, val time: String?, val reason: String)

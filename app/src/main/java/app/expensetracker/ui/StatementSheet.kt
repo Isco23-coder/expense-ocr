@@ -1,5 +1,8 @@
 package app.expensetracker.ui
 
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -40,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.expensetracker.importer.RefundedSaved
 import app.expensetracker.importer.StatementItem
 import app.expensetracker.model.Category
 
@@ -50,34 +54,41 @@ import app.expensetracker.model.Category
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatementSheet(items: List<StatementItem>, refunds: Map<java.time.LocalDate, Int>, onAdd: (List<StatementItem>) -> Unit, onCancel: () -> Unit) {
+fun StatementSheet(items: List<StatementItem>, refunds: Map<java.time.LocalDate, Int>, stillSaved: List<RefundedSaved>, onAdd: (List<StatementItem>, Set<Long>) -> Unit, onCancel: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onCancel,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = BgColor,
         shape = RoundedCornerShape(16.dp),
     ) {
-        StatementReview(items, onAdd, refunds)
+        StatementReview(items, onAdd, refunds, stillSaved)
     }
 }
 
 /** The body of [StatementSheet]: the list of lines and the Add button. */
 @Composable
-fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> Unit, refunds: Map<java.time.LocalDate, Int> = emptyMap()) {
-    val ticked = remember { mutableStateMapOf<Int, Boolean>().apply { items.forEach { put(it.key, !it.alreadySaved) } } }
+fun StatementReview(
+    items: List<StatementItem>, onAdd: (List<StatementItem>, Set<Long>) -> Unit,
+    refunds: Map<java.time.LocalDate, Int> = emptyMap(), stillSaved: List<RefundedSaved> = emptyList(),
+) {
+    val remove = remember { mutableStateMapOf<Long, Boolean>() }
+    val removing = remove.filterValues { it }.keys
+    val ticked = remember { mutableStateMapOf<Int, Boolean>().apply { items.forEach { put(it.key, !it.alreadySaved && it.hint == null) } } }
     val cats = remember { mutableStateMapOf<Int, Category>().apply { items.forEach { put(it.key, it.category) } } }
     val chosen = items.filter { ticked[it.key] == true }.map { it.copy(category = cats.getValue(it.key)) }
     val already = items.count { it.alreadySaved }
 
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("${items.size} payments found", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(
+        Text(if (items.isEmpty()) "No new payments" else if (items.size == 1) "1 payment found" else "${items.size} payments found", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        if (items.isNotEmpty()) Text(
             if (already > 0) "$already already saved on that day — left out. Tap a line to change."
+            else if (items.any { it.hint != null }) "Lines that may have been refunded aren't ticked. Tap a line to change."
             else "All new. Tap a line to leave it out, tap the icon to change the category.",
             color = MutedColor, fontSize = 13.sp,
         )
         DaySummary(items, refunds)
-        LazyColumn(Modifier.heightIn(max = 460.dp)) {
+        LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 460.dp)) {
+            refundedRows(stillSaved, removing) { remove[it] = remove[it] != true }
             itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
                 StatementLine(
                     item = item,
@@ -89,18 +100,19 @@ fun StatementReview(items: List<StatementItem>, onAdd: (List<StatementItem>) -> 
                         cats[item.key] = all[(all.indexOf(cats.getValue(item.key)) + 1) % all.size]
                     },
                     modifier = Modifier.staggerIn(i, items),
+                    hint = item.hint,
                 )
             }
         }
         Button(
-            onClick = { onAdd(chosen) },
-            enabled = chosen.isNotEmpty(),
+            onClick = { onAdd(chosen, removing.toSet()) },
+            enabled = chosen.isNotEmpty() || removing.isNotEmpty(),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent, disabledContainerColor = Card2Color),
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
             Text(
-                if (chosen.isEmpty()) "Nothing ticked" else "Add ${chosen.size} · ${money(chosen.sumOf { it.amountSatang })}",
+                applyLabel(chosen, removing.size),
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -173,7 +185,7 @@ private fun DaySummary(items: List<StatementItem>, refunds: Map<java.time.LocalD
             val parts = buildList {
                 add("$fresh new")
                 if (saved > 0) add("$saved already saved")
-                if (back > 0) add("$back paid back")
+                if (back > 0) add("$back refunded")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(day.shortLabel(), color = TextColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(64.dp))
@@ -182,6 +194,45 @@ private fun DaySummary(items: List<StatementItem>, refunds: Map<java.time.LocalD
                     color = MutedColor, fontSize = 13.sp,
                 )
             }
+        }
+    }
+}
+
+/** What the main button will do: "Add 3 · ฿500", "Remove 2", or both. */
+internal fun applyLabel(chosen: List<StatementItem>, removing: Int): String = when {
+    chosen.isEmpty() && removing == 0 -> "Nothing ticked"
+    chosen.isEmpty() -> "Remove $removing"
+    removing == 0 -> "Add ${chosen.size} · ${money(chosen.sumOf { it.amountSatang })}"
+    else -> "Add ${chosen.size} · ${money(chosen.sumOf { it.amountSatang })}, remove $removing"
+}
+
+/** Expenses in the wallet whose money came back. Nothing is removed unless it is marked here. */
+internal fun LazyListScope.refundedRows(list: List<RefundedSaved>, removing: Set<Long>, onToggle: (Long) -> Unit) {
+    if (list.isEmpty()) return
+    item(key = "still") {
+        Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
+            Text("Refunded, but still in your records", color = TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Remove the ones you got your money back for.", color = MutedColor, fontSize = 13.sp)
+        }
+    }
+    items(list, key = { "s${it.id}" }) { r ->
+        val on = r.id in removing
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${money(r.amountSatang)}  ${r.name}", color = if (on) MutedColor else TextColor, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    textDecoration = if (on) TextDecoration.LineThrough else null,
+                )
+                Text(listOfNotNull(r.date.shortLabel(), r.time).joinToString(" "), color = MutedColor, fontSize = 12.sp)
+                Text(r.reason, color = Warn, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Accent else Card2Color)
+                    .bouncyClick(onClick = { onToggle(r.id) }).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (on) "Keep" else "Remove", color = if (on) OnAccent else TextColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

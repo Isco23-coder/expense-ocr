@@ -69,4 +69,59 @@ class StatementMatcherTest {
         val r = match(listOf(row(dec4, "11:19", 89), row(dec5, "01:27", 25), row(dec4, "22:52", 222)))
         assertEquals(listOf(2500L, 22200L, 8900L), r.items.map { it.amountSatang })
     }
+
+    // ---------- refunds ----------
+    private val bolt = "WWW.2C2P.COM*2C2P BOLT BA..."
+    private val void = "Voided : WWW.2C2P.COM*2C2P ..."
+    private val dec26 = LocalDate.of(2026, 12, 26)
+    /** Two rides cancelled and charged again, as the wallet lists them (newest first). */
+    private val rides = listOf(
+        row(dec26, "16:20", 112, bolt), row(dec26, "16:07", 261, void, incoming = true), row(dec26, "15:49", 223, void, incoming = true),
+        row(dec26, "15:49", 261, bolt), row(dec26, "15:47", 223, bolt), row(dec26, "11:47", 205, "Lotus's"),
+    )
+    private fun with(rows: List<StatementRow>, saved: Map<LocalDate, List<StatementMatcher.Saved>>) =
+        runBlocking { StatementMatcher.match(rows) { saved[LocalDate.ofEpochDay(it)].orEmpty() } }
+
+    @Test fun voidedPaymentsAreNotSpending() {
+        val r = match(rides)
+        assertEquals(listOf(11200L, 20500L), r.items.map { it.amountSatang })
+        assertEquals(mapOf(dec26 to 2), r.refundedByDay)
+        assertEquals(0, r.incoming)
+        assertEquals(emptyList<RefundedSaved>(), r.stillSaved)
+    }
+
+    @Test fun aVoidInAnotherScreenshotStillCounts() {
+        // Overlapping pictures: the voids are seen twice and must cancel only one payment each.
+        val more = rides + rides.take(3) + row(dec26, "09:00", 261, bolt)
+        assertEquals(listOf(11200L, 20500L, 26100L), match(more).items.map { it.amountSatang })
+        assertEquals("09:00", match(more).items.last().time)
+    }
+
+    @Test fun aRefundedPaymentAlreadySavedIsOfferedForRemoval() {
+        val saved = mapOf(dec26 to listOf(StatementMatcher.Saved(26100, "15:49", 7, "Bolt"), StatementMatcher.Saved(11200, "16:20", 8, "Bolt")))
+        val r = with(rides, saved)
+        assertEquals(listOf(7L), r.stillSaved.map { it.id })
+        assertEquals("Refunded 26 Dec 16:07", r.stillSaved.single().reason)
+        assertEquals(listOf(true, false), r.items.map { it.alreadySaved })
+        // The picture only shows the void; the payment was saved the evening before.
+        val only = with(listOf(row(dec26, "00:10", 261, void, incoming = true)), mapOf(dec26.minusDays(1) to listOf(StatementMatcher.Saved(26100, "23:50", 9, "Bolt"))))
+        assertEquals(listOf(9L), only.stillSaved.map { it.id })
+    }
+
+    @Test fun aRealPaymentIsNotCancelledByOtherMoney() {
+        // Someone sends the same amount, a void of another amount, and a payment made after the void.
+        val r = match(listOf(
+            row(dec5, "18:00", 100, "Transfer from SOMCHAI", incoming = true), row(dec5, "12:00", 100, "Transfer to NARIN"),
+            row(dec5, "11:00", 90, void, incoming = true), row(dec5, "10:00", 91, bolt),
+            row(dec5, "09:00", 50, void, incoming = true), row(dec5, "09:30", 50, bolt),
+        ))
+        assertEquals(3, r.items.size)
+        assertEquals(emptyList<String>(), r.items.mapNotNull { it.hint })
+        assertEquals(3, r.incoming)
+    }
+
+    @Test fun anUnlabelledLaterReturnIsLeftToThePerson() {
+        val r = match(listOf(row(dec5, "15:00", 219, "Card payment", incoming = true), row(dec5, "12:00", 219, "Card payment")))
+        assertEquals("Maybe refunded 5 Dec 15:00", r.items.single().hint)
+    }
 }

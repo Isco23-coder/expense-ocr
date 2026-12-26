@@ -1,8 +1,8 @@
 {
-  "versionCode": 44,
-  "versionName": "1.23.3",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.23.3.apk",
-  "sha256": "f448c9394eeeaf7f4ebbc7d69c705b2fcf1bde9e0acce71d8098134767f738ee",
+  "versionCode": 45,
+  "versionName": "1.24.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.24.0.apk",
+  "sha256": "fc434877f20dcfb62d057a8a809e9b140a5021618c1fac13aaf800db8a74086f",
   "size": 28415497,
-  "notes": ["Statement import: payments the app isn't sure about are listed first and no longer ticked for you"]
+  "notes": ["Voided and refunded payments in your transaction list no longer count as spending", "If a refunded payment is already saved, the import offers to remove it"]
 }

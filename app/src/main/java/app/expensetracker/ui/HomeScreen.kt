@@ -260,7 +260,7 @@ fun HomeScreen(vm: ExpenseViewModel = viewModel()) {
     }
 
     vm.statement?.let { items ->
-        key(items) { StatementSheet(items, vm.statementRefunds, onAdd = vm::saveStatement, onCancel = vm::closeStatement) }
+        key(items) { StatementSheet(items, vm.statementRefunds, vm.statementStillSaved, onAdd = vm::saveStatement, onCancel = vm::closeStatement) }
     }
     var staged by remember { mutableStateOf<Long?>(null) }
     var editId by remember { mutableStateOf<Long?>(null) }

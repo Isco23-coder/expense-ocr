@@ -3,50 +3,96 @@ package app.expensetracker.importer
 import app.expensetracker.model.Category
 import app.expensetracker.data.minutesApart
 import app.expensetracker.data.sameMoment
+import app.expensetracker.ocr.Refunds
 import app.expensetracker.ocr.StatementRow
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Decides which lines of a transaction list are new.
  *
- * Incoming money is dropped, and so are lines repeated across overlapping screenshots. A
- * line counts as already saved when its day has an expense of the same amount at about the same
- * time (when both times are known); lines are matched one to one, so two ฿26 rides on a day with one saved give one saved and one new.
+ * Money that came back cancels the payment it belongs to, also when the two are in different
+ * screenshots ([Refunds]). Other incoming money is dropped, and so are lines repeated across
+ * overlapping screenshots. A line counts as already saved when its day has an expense of the same
+ * amount at about the same time (when both times are known); lines are matched one to one, so two
+ * ฿26 rides on a day with one saved give one saved and one new.
  */
 object StatementMatcher {
 
     data class Result(
         val items: List<StatementItem>,
         val incoming: Int,
-        /** Payments per day that were paid straight back, so they are not in [items]. */
-        val refundedByDay: Map<java.time.LocalDate, Int> = emptyMap(),
+        /** Payments per day whose money came back, so they are not in [items]. */
+        val refundedByDay: Map<LocalDate, Int> = emptyMap(),
+        /** Expenses in the wallet whose money came back. */
+        val stillSaved: List<RefundedSaved> = emptyList(),
     )
 
     /** An expense already saved: its amount and, when known, the time it was paid. */
-    data class Saved(val amountSatang: Long, val time: String?)
+    data class Saved(val amountSatang: Long, val time: String?, val id: Long = 0, val note: String = "")
+
+    /** One entry per line, however many screenshots show it. A refund seen in any of them counts. */
+    private fun unique(rows: List<StatementRow>) = rows.filter { it.date != null }
+        .groupBy { listOf(it.date, it.time, it.amountSatang, it.name) }
+        .map { (_, same) -> same.first().copy(refunded = same.any { it.refunded }) }
 
     /** [savedOn] returns what is already saved on an epoch day. */
     suspend fun match(rows: List<StatementRow>, savedOn: suspend (Long) -> List<Saved>): Result {
-        val incoming = rows.count { it.incoming }
-        val refundedByDay = rows.filter { it.refunded && it.date != null }.groupingBy { it.date!! }.eachCount()
-        val unique = rows
-            .filter { !it.incoming && !it.refunded && it.date != null }
-            .distinctBy { listOf(it.date, it.time, it.amountSatang, it.name) }
+        val payments = unique(rows.filter { !it.incoming })
+        val back = unique(rows.filter { it.incoming && !it.refunded })
+        // Payments the picture already showed as paid back take no part in the pairing.
+        val open = payments.indices.filter { !payments[it].refunded }
+        val pairs = Refunds.pair(open.map { payments[it] }, back).mapKeys { open[it.key] }
+        fun gone(i: Int) = payments[i].refunded || pairs[i]?.second == Refunds.Kind.SURE
+        fun came(i: Int) = pairs[i]?.let { back[it.first] }?.let { r -> listOfNotNull(r.date?.format(dayFormat), r.time).joinToString(" ") }
+
+        val savedDays = HashMap<Long, List<Saved>>()
+        suspend fun saved(day: Long) = savedDays[day] ?: savedOn(day).also { savedDays[day] = it }
+        val used = HashSet<Pair<Long, Int>>()
 
         // Per day, pair every line with every saved expense it could be (same amount, time unknown or
         // within a few minutes) and hand out the closest pairs first, so a line never takes the
-        // expense that fits its neighbour better.
-        val matched = HashSet<Int>()
-        unique.withIndex().groupBy { it.value.date!!.toEpochDay() }.forEach { (day, rowsOfDay) ->
-            val saved = savedOn(day)
-            data class Pair(val row: Int, val saved: Int, val gap: Int)
-            val pairs = rowsOfDay.flatMap { (i, row) ->
-                saved.withIndex().filter { (_, sv) -> sv.amountSatang == row.amountSatang && sameMoment(sv.time, row.time) }
-                    .map { (j, sv) -> Pair(i, j, minutesApart(sv.time, row.time) ?: Int.MAX_VALUE) }
-            }.sortedBy { it.gap }
-            val usedSaved = HashSet<Int>()
-            pairs.forEach { if (it.row !in matched && usedSaved.add(it.saved)) matched += it.row }
+        // expense that fits its neighbour better. A payment that stands goes before a refunded one.
+        val matched = HashMap<Int, Saved>()
+        payments.withIndex().groupBy { it.value.date!!.toEpochDay() }.forEach { (day, rowsOfDay) ->
+            val list = saved(day)
+            rowsOfDay.flatMap { (i, row) ->
+                list.withIndex().filter { (_, sv) -> sv.amountSatang == row.amountSatang && sameMoment(sv.time, row.time) }
+                    .map { (j, sv) -> Triple(i, j, minutesApart(sv.time, row.time) ?: Int.MAX_VALUE) }
+            }.sortedWith(compareBy({ it.third }, { gone(it.first) })).forEach { (i, j, _) ->
+                if (i !in matched && used.add(day to j)) matched[i] = list[j]
+            }
         }
-        val items = unique.mapIndexed { i, row ->
+
+        val stillSaved = mutableListOf<RefundedSaved>()
+        fun still(s: Saved, day: LocalDate, name: String, reason: String) {
+            stillSaved += RefundedSaved(s.id, s.note.ifBlank { name }, s.amountSatang, day, s.time, reason)
+        }
+        matched.toSortedMap().forEach { (i, s) ->
+            val p = payments[i]
+            if (gone(i)) still(s, p.date!!, p.name, came(i)?.let { "Refunded $it" } ?: "Refunded right after")
+            else came(i)?.let { still(s, p.date!!, p.name, "Maybe refunded $it") }
+        }
+        // A void whose payment is not in these pictures: the payment may have been saved earlier.
+        val taken = pairs.values.map { it.first }.toSet()
+        back.forEachIndexed { b, r ->
+            if (b in taken || !Refunds.isVoid(r.name)) return@forEachIndexed
+            for (ago in 0L..3L) {
+                val day = r.date!!.minusDays(ago)
+                val list = saved(day.toEpochDay())
+                val j = list.indices.filter { k ->
+                    list[k].amountSatang == r.amountSatang && (day.toEpochDay() to k) !in used &&
+                        (ago > 0 || list[k].time == null || r.time == null || list[k].time!!.padStart(5, '0') <= r.time)
+                }.maxByOrNull { list[it].time?.padStart(5, '0') ?: "" } ?: continue
+                used += day.toEpochDay() to j
+                still(list[j], day, r.name, "Maybe refunded " + listOfNotNull(r.date.format(dayFormat), r.time).joinToString(" "))
+                break
+            }
+        }
+
+        val items = payments.mapIndexedNotNull { i, row ->
+            if (gone(i)) return@mapIndexedNotNull null
             StatementItem(
                 key = i,
                 date = row.date!!,
@@ -55,9 +101,16 @@ object StatementMatcher {
                 amountSatang = row.amountSatang,
                 category = row.category ?: Category.OTHER,
                 alreadySaved = i in matched,
+                hint = if (i in matched) null else came(i)?.let { "Maybe refunded $it" },
             )
         }
-        val newestFirst = items.sortedWith(compareByDescending<StatementItem> { it.date }.thenByDescending { it.time })
-        return Result(newestFirst, incoming, refundedByDay)
+        return Result(
+            items = items.sortedWith(compareByDescending<StatementItem> { it.date }.thenByDescending { it.time }),
+            incoming = back.size - taken.size,
+            refundedByDay = payments.indices.filter { gone(it) }.groupingBy { payments[it].date!! }.eachCount(),
+            stillSaved = stillSaved,
+        )
     }
+
+    private val dayFormat = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 }

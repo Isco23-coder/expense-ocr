@@ -9,14 +9,15 @@ object LedgerMatcher {
     /** MISSING: not in the wallet. CHECK: an expense that could be it is saved without a time. SAVED: there. */
     enum class State { MISSING, CHECK, SAVED }
 
-    data class Saved(val amount: Long, val epochDay: Long, val time: String?, val note: String)
+    data class Saved(val amount: Long, val epochDay: Long, val time: String?, val note: String, val id: Long = 0)
 
     /** [hint] is the saved expense a person should compare with, when there is one. */
     data class Match(val state: State, val hint: Saved? = null)
 
     private const val CLOSE_MINUTES = 5L
 
-    fun match(payments: List<LedgerRow>, saved: List<Saved>): List<Match> {
+    /** Payments in [refunded] only match an expense saved at their exact moment, so they never take another one's. */
+    fun match(payments: List<LedgerRow>, saved: List<Saved>, refunded: Set<Int> = emptySet()): List<Match> {
         val result = arrayOfNulls<Match>(payments.size)
         val used = BooleanArray(saved.size)
         val savedAt = saved.map { s -> clock(s.time)?.let { LocalDate.ofEpochDay(s.epochDay).atTime(it) } }
@@ -39,6 +40,7 @@ object LedgerMatcher {
             savedAt[s]?.let { abs(java.time.Duration.between(row.at.withSecond(0), it).toMinutes()) }?.takeIf { it <= CLOSE_MINUTES }
         }, State.SAVED)
         // 2. The same amount that day, saved without a time: it may be this payment, so a person decides.
+        refunded.forEach { if (result[it] == null) result[it] = Match(State.MISSING) }
         assign(pairs { row, s -> if (savedAt[s] == null && saved[s].epochDay == row.at.toLocalDate().toEpochDay()) 0L else null }, State.CHECK)
         // 3. Paid after midnight but written down under the evening before.
         assign(pairs { row, s -> if (savedAt[s] == null && row.at.hour < 6 && saved[s].epochDay == row.at.toLocalDate().toEpochDay() - 1) 0L else null }, State.CHECK)

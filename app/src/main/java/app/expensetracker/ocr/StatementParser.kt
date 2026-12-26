@@ -19,7 +19,7 @@ data class StatementRow(
     /** Money coming in (+฿): not an expense. */
     val incoming: Boolean,
     val category: Category?,
-    /** A payment that was paid straight back: kept only so it can be counted, never saved. */
+    /** A payment that was paid straight back, or the money that came back for it: counted, never saved. */
     val refunded: Boolean = false,
 )
 
@@ -155,7 +155,7 @@ object StatementParser {
                     !o.at.isAfter(back.at) && java.time.Duration.between(o.at, back.at).toMinutes() <= 10
             }?.let { cancelled += it; cancelled += back }
         }
-        return ordered.filter { it !in cancelled || !it.incoming }.map { r ->
+        return ordered.map { r ->
             StatementRow(
                 date = r.at.toLocalDate(), time = "%02d:%02d".format(r.at.hour, r.at.minute), name = r.name,
                 amountSatang = r.satang, incoming = r.incoming, category = ReceiptReader.findCategory(r.name),
@@ -209,7 +209,8 @@ object StatementParser {
                 time = time,
                 name = name,
                 amountSatang = whole * 100 + (m.groupValues[3].toLongOrNull() ?: 0L),
-                incoming = m.groupValues[1] == "+",
+                // "Voided : SHOP" gives the money back, even if its plus sign was misread.
+                incoming = m.groupValues[1] == "+" || Refunds.isVoid(name),
                 category = ReceiptReader.findCategory(name),
             )
         }

@@ -65,4 +65,17 @@ class StatementParserTest {
         assertEquals(false, ReceiptReader.parse("Happy birthday!\nsee you at 7:30").looksLikePayment)
         assertEquals(true, ReceiptReader.parse("Transfer successful\n05 Dec 2026\nAmount 25.00 THB").looksLikePayment)
     }
+
+    /** The wallet's list after two cancelled rides: grey "Voided" lines carry the money back. */
+    @Test fun readsVoidedLinesAsMoneyBack() {
+        val rows = StatementParser.parse(listOf(
+            line("05 December 2026", 45, 430),
+            line("WWW.2C2P.COM*2C2P BOLT BA...", 200, 565, 630), line("-฿ 112.00", 850, 565, 180), line("16:20", 250, 630, 90),
+            line("Voided : WWW.2C2P.COM*2C2P ...", 200, 780, 630), line("+฿ 261.00", 840, 780, 190), line("16:07", 250, 845, 90),
+            line("Voided : WWW.2C2P.COM*2C2P ... -฿ 223.00", 200, 990, 830), line("15:49", 250, 1055, 90),
+            line("WWW.2C2P.COM*2C2P BOLT BA...", 200, 1200, 630), line("-฿ 261.00", 850, 1200, 180), line("15:49", 250, 1265, 90),
+        ), today)
+        assertEquals(listOf(false, true, true, false), rows.map { it.incoming })
+        assertEquals(listOf("16:20", "16:07", "15:49", "15:49"), rows.map { it.time })
+    }
 }

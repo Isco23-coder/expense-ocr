@@ -8,6 +8,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /** One expense. Money is kept in hundredths (satang, pyas) so sums stay exact. */
@@ -82,6 +83,16 @@ interface ExpenseDao {
 
     @Query("SELECT * FROM expenses WHERE epochDay BETWEEN :from AND :to AND profile = :profile")
     suspend fun savedBetween(from: Long, to: Long, profile: String): List<Expense>
+
+    @Query("SELECT * FROM expenses WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<Long>): List<Expense>
+
+    /** Adds and removes together, or changes nothing. */
+    @Transaction
+    suspend fun apply(add: List<Expense>, remove: List<Expense>) {
+        remove.forEach { delete(it) }
+        insertAll(add)
+    }
 
     /** All of them or none: one transaction. */
     @Insert

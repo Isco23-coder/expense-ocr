@@ -126,4 +126,15 @@ class PdfStatementTest {
         assertTrue("TEST" !in t && "0800000000" !in t && "3,767" !in t)
         assertTrue("99/99/9999" in t)
     }
+
+    @Test fun aSavedPaymentThatWasRefundedIsOfferedForRemoval() {
+        val l = ledger("stm-real.pdf")
+        val back = l.paidBack.map { l.rows[it] }
+        val have = back.mapIndexed { i, r -> LedgerMatcher.Saved(r.amount, r.at.toLocalDate().toEpochDay(), "%02d:%02d".format(r.at.hour, r.at.minute), "Slip", i + 1L) } +
+            LedgerMatcher.Saved(23400, dec(25).toEpochDay(), "00:56", "Bolt", 9)
+        val r = PdfReview.of(l, have, "THB")
+        assertEquals(setOf(1L, 2L, 9L), r.stillSaved.map { it.id }.toSet())
+        assertEquals(1, r.saved)
+        assertEquals(r.rows, r.missing.size + r.check.size + r.saved + r.paidBack + r.moneyIn)
+    }
 }

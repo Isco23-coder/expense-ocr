@@ -109,7 +109,7 @@ class ScreenshotTest {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                         .background(CardColor).padding(top = 22.dp)
                 ) {
-                    StatementReview(items, onAdd = {})
+                    StatementReview(items, onAdd = { _, _ -> })
                 }
             }
         }
@@ -288,15 +288,28 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun pdfReview() = paparazzi.snapshot { PdfSheet { PdfReviewBody(pdfReview(emptyList()), {}, {}) } }
+    @Test fun pdfReview() = paparazzi.snapshot { PdfSheet { PdfReviewBody(pdfReview(emptyList()), { _, _ -> }, {}) } }
 
     @Test fun pdfReviewNavyProblem() = paparazzi.snapshot {
         themed(NavyTheme) {
-            PdfSheet { PdfReviewBody(pdfReview(listOf("The balance jumps by ฿188.00 between 24/12 19:56 and 24/12 22:46 (page 14). A row may be missing there.")), {}, {}) }
+            PdfSheet { PdfReviewBody(pdfReview(listOf("The balance jumps by ฿188.00 between 24/12 19:56 and 24/12 22:46 (page 14). A row may be missing there.")), { _, _ -> }, {}) }
         }
     }
 
     @Test fun pdfPassword() = paparazzi.snapshot { CompositionLocalProvider(LocalInspectionMode provides true) { ExpenseTheme { PdfPasswordDialog(true, {}, {}) } } }
 
     @Test fun importChoice() = paparazzi.snapshot { PdfSheet { ImportChoice({}, {}) } }
+
+    @Test fun refundedList() = paparazzi.snapshot {
+        val d = LocalDate.of(2026, 12, 26)
+        fun item(k: Int, t: String, n: String, a: Long, c: Category, hint: String? = null) = StatementItem(k, d, t, n, a, c, false, hint)
+        PdfSheet {
+            StatementReview(
+                listOf(item(0, "16:20", "WWW.2C2P.COM*2C2P BOLT BA...", 11200, Category.TRANSPORT), item(1, "11:47", "Lotus's", 20550, Category.SHOPPING),
+                    item(2, "11:20", "SHOPEEP*SHOPEE", 57000, Category.SHOPPING, "Maybe refunded 26 Dec 14:02")),
+                { _, _ -> }, mapOf(d to 2),
+                listOf(app.expensetracker.importer.RefundedSaved(1, "WWW.2C2P.COM*2C2P BOLT BA...", 26100, d, "15:49", "Refunded 26 Dec 16:07")),
+            )
+        }
+    }
 }

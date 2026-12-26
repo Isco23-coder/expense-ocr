@@ -94,7 +94,7 @@ private fun ChoiceRow(icon: ImageVector, title: String, text: String, onClick: (
 /** Every step of a statement import: reading, password, the review, or why it could not be read. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PdfImportFlow(state: PdfImportState, onPassword: (String) -> Unit, onAdd: (PdfReview, List<StatementItem>) -> Unit, onClose: () -> Unit) {
+fun PdfImportFlow(state: PdfImportState, onPassword: (String) -> Unit, onAdd: (PdfReview, List<StatementItem>, Set<Long>) -> Unit, onClose: () -> Unit) {
     when (state) {
         is PdfImportState.Reading -> AlertDialog(
             onDismissRequest = {},
@@ -121,7 +121,7 @@ fun PdfImportFlow(state: PdfImportState, onPassword: (String) -> Unit, onAdd: (P
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = BgColor,
             shape = RoundedCornerShape(16.dp),
-        ) { PdfReviewBody(state.review, onAdd = { onAdd(state.review, it) }, onClose = onClose) }
+        ) { PdfReviewBody(state.review, onAdd = { add, remove -> onAdd(state.review, add, remove) }, onClose = onClose) }
     }
 }
 
@@ -165,7 +165,10 @@ fun PdfPasswordDialog(wrong: Boolean, onOpen: (String) -> Unit, onCancel: () -> 
 
 /** What the statement has that the wallet doesn't. Nothing is saved until Add is tapped. */
 @Composable
-fun PdfReviewBody(review: PdfReview, onAdd: (List<StatementItem>) -> Unit, onClose: () -> Unit) {
+fun PdfReviewBody(review: PdfReview, onAdd: (List<StatementItem>, Set<Long>) -> Unit, onClose: () -> Unit) {
+    val remove = remember { mutableStateMapOf<Long, Boolean>() }
+    val removing = remove.filterValues { it }.keys
+    val nothing = review.check.isEmpty() && review.missing.isEmpty() && review.stillSaved.isEmpty()
     val all = review.check + review.missing
     val ticked = remember { mutableStateMapOf<Int, Boolean>().apply { review.missing.forEach { put(it.item.key, true) } } }
     val cats = remember { mutableStateMapOf<Int, Category>().apply { all.forEach { put(it.item.key, it.item.category) } } }
@@ -193,7 +196,8 @@ fun PdfReviewBody(review: PdfReview, onAdd: (List<StatementItem>) -> Unit, onClo
             color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold,
         )
         Proof(review)
-        if (all.isNotEmpty()) LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 520.dp)) {
+        if (!nothing) LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 520.dp)) {
+            refundedRows(review.stillSaved, removing) { remove[it] = remove[it] != true }
             if (review.check.isNotEmpty()) {
                 item(key = "check") {
                     DayHead("Check these first", null)
@@ -210,18 +214,14 @@ fun PdfReviewBody(review: PdfReview, onAdd: (List<StatementItem>) -> Unit, onClo
             }
         }
         Button(
-            onClick = { if (all.isEmpty()) onClose() else onAdd(chosen) },
-            enabled = all.isEmpty() || chosen.isNotEmpty(),
+            onClick = { if (nothing) onClose() else onAdd(chosen, removing.toSet()) },
+            enabled = nothing || chosen.isNotEmpty() || removing.isNotEmpty(),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent, disabledContainerColor = Card2Color, disabledContentColor = MutedColor),
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
             Text(
-                when {
-                    all.isEmpty() -> "Close"
-                    chosen.isEmpty() -> "Nothing ticked"
-                    else -> "Add ${chosen.size} · ${money(chosen.sumOf { it.amountSatang })}"
-                },
+                if (nothing) "Close" else applyLabel(chosen, removing.size),
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -257,7 +257,7 @@ private fun Proof(r: PdfReview) {
                 add("${r.missing.size} missing")
                 if (r.check.isNotEmpty()) add("${r.check.size} to check")
                 add("${r.saved} already saved")
-                if (r.paidBack > 0) add("${r.paidBack} paid back")
+                if (r.paidBack > 0) add("${r.paidBack} refunded")
                 if (r.moneyIn > 0) add("${r.moneyIn} money in")
             }.joinToString(", "),
             color = MutedColor, fontSize = 13.sp,

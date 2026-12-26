@@ -29,6 +29,7 @@ import app.expensetracker.export.shareFile
 import app.expensetracker.importer.Draft
 import app.expensetracker.importer.PictureImporter
 import app.expensetracker.importer.Prefill
+import app.expensetracker.importer.RefundedSaved
 import app.expensetracker.importer.StatementItem
 import app.expensetracker.importer.StatementMatcher
 import app.expensetracker.ocr.ReceiptReader
@@ -135,6 +136,9 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     /** Per day, how many payments in the picture were paid straight back (shown in the import summary). */
     var statementRefunds by mutableStateOf<Map<LocalDate, Int>>(emptyMap())
         private set
+    /** Saved expenses the picture shows as refunded. */
+    var statementStillSaved by mutableStateOf<List<RefundedSaved>>(emptyList())
+        private set
 
     /** The statement PDF being imported, or null. */
     var pdf by mutableStateOf<PdfImportState?>(null)
@@ -229,13 +233,17 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                 importer.import(uris, known, profile).also { cleanCameraCache() }
             }
             val matched = withContext(Dispatchers.IO) {
-                runCatching { StatementMatcher.match(batch.rows) { day -> dao.savedOn(day, profile.code).map { StatementMatcher.Saved(it.amountSatang, it.paidTime()) } } }
+                runCatching { StatementMatcher.match(batch.rows) { day -> dao.savedOn(day, profile.code).map { StatementMatcher.Saved(it.amountSatang, it.paidTime(), it.id, it.note) } } }
                     .onFailure { batch.lastError = it.toString().take(200) }
                     .getOrDefault(StatementMatcher.Result(emptyList(), 0))
             }
             importing = false
             addToQueue(batch.drafts)
-            if (matched.items.any { !it.alreadySaved }) { statementRefunds = matched.refundedByDay; statement = matched.items }
+            if (matched.items.any { !it.alreadySaved } || matched.stillSaved.isNotEmpty()) {
+                statementRefunds = matched.refundedByDay
+                statementStillSaved = matched.stillSaved
+                statement = matched.items
+            }
             importSummary(batch, matched)?.let { messages.tryEmit(it) }
         }
     }
@@ -246,34 +254,44 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
         if (b.unrelated > 0) add(plural(b.unrelated, "That picture isn't a receipt or payment — not added", "# pictures aren't receipts or payments — not added"))
         if (b.failed > 0) add(plural(b.failed, "1 picture couldn't be opened", "# pictures couldn't be opened"))
         b.lastError?.let { add("Error: $it") }
-        if (m.items.isNotEmpty() && m.items.all { it.alreadySaved }) {
+        if (m.items.isEmpty() && m.refundedByDay.isNotEmpty() && m.stillSaved.isEmpty()) add("Every payment in the list was refunded, so nothing was added")
+        if (m.items.isNotEmpty() && m.items.all { it.alreadySaved } && m.stillSaved.isEmpty()) {
             add("All ${m.items.size} payments in the list are already saved" + if (m.incoming > 0) " (${m.incoming} incoming skipped)" else "")
         }
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-    /** Adds the ticked lines of a transaction list. */
-    fun saveStatement(chosen: List<StatementItem>) {
+    /** Adds the ticked lines of a transaction list and removes the refunded expenses that were marked. */
+    fun saveStatement(chosen: List<StatementItem>, remove: Set<Long>) {
         val all = statement ?: return
         statement = null
-        if (chosen.isEmpty()) return
-        viewModelScope.launch {
-            runCatching { dao.insertAll(chosen.map {
-                Expense(
-                    amountSatang = it.amountSatang,
-                    category = it.category.name,
-                    epochDay = it.date.toEpochDay(),
-                    note = listOfNotNull(it.name, it.time).joinToString(" · "),
-                    time = it.time,
-                    profile = profile.code,
-                )
-            }) }.onFailure { messages.tryEmit("Couldn't save: $it") }
-        }
-        saved.tryEmit(chosen.sumOf { it.amountSatang })
         val skipped = all.count { it.alreadySaved && it !in chosen }
-        messages.tryEmit("Added ${chosen.size}" + if (skipped > 0) " · skipped $skipped already saved" else "")
-        val latest = chosen.maxOf { it.date }
-        selectedDate = latest
-        month = YearMonth.from(latest)
+        applyImport(
+            chosen.map {
+                Expense(
+                    amountSatang = it.amountSatang, category = it.category.name, epochDay = it.date.toEpochDay(),
+                    note = listOfNotNull(it.name, it.time).joinToString(" · "), time = it.time, profile = profile.code,
+                )
+            },
+            remove, if (skipped > 0) "skipped $skipped already saved" else null,
+        )
+    }
+
+    /** Saves and removes together, or changes nothing, and only then says so. */
+    private fun applyImport(add: List<Expense>, remove: Set<Long>, extra: String?) {
+        if (add.isEmpty() && remove.isEmpty()) return
+        viewModelScope.launch {
+            val gone = runCatching { dao.byIds(remove.toList()).also { dao.apply(add, it) } }.getOrElse {
+                messages.tryEmit("Nothing was changed: $it")
+                return@launch
+            }
+            gone.forEach { purgeImage(it) }
+            if (add.isNotEmpty()) saved.tryEmit(add.sumOf { it.amountSatang })
+            messages.tryEmit(listOfNotNull(
+                if (add.isNotEmpty()) "Added ${add.size}" else null,
+                if (gone.isNotEmpty()) "Removed ${gone.size} refunded" else null, extra,
+            ).joinToString(" · "))
+            add.maxOfOrNull { it.epochDay }?.let { selectedDate = LocalDate.ofEpochDay(it); month = YearMonth.from(selectedDate) }
+        }
     }
 
     fun closeStatement() {
@@ -326,7 +344,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
                     // A day of margin on both sides, for payments around midnight.
                     val from = ledger.rows.minOf { it.at }.toLocalDate().toEpochDay() - 1
                     val to = ledger.rows.maxOf { it.at }.toLocalDate().toEpochDay() + 1
-                    val saved = dao.savedBetween(from, to, book).map { LedgerMatcher.Saved(it.amountSatang, it.epochDay, it.paidTime(), it.note) }
+                    val saved = dao.savedBetween(from, to, book).map { LedgerMatcher.Saved(it.amountSatang, it.epochDay, it.paidTime(), it.note, it.id) }
                     PdfImportState.Ready(PdfReview.of(ledger, saved, book))
                 }
             } catch (e: CancellationException) {
@@ -341,29 +359,16 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
         pdf = next
     }
 
-    /** Saves the ticked payments, all together or not at all. */
-    fun savePdf(review: PdfReview, chosen: List<StatementItem>) {
-        if (pdf == null || chosen.isEmpty()) return
+    /** Saves the ticked payments and removes the refunded ones that were marked. */
+    fun savePdf(review: PdfReview, chosen: List<StatementItem>, remove: Set<Long>) {
+        if (pdf == null) return
         closePdf()
-        viewModelScope.launch {
-            val ok = runCatching {
-                dao.insertAll(chosen.map {
-                    Expense(
-                        amountSatang = it.amountSatang, category = it.category.name, epochDay = it.date.toEpochDay(),
-                        note = it.name, time = it.time, profile = review.profile,
-                    )
-                })
-            }
-            if (ok.isFailure) {
-                messages.tryEmit("Nothing was saved: ${ok.exceptionOrNull()}")
-                return@launch
-            }
-            saved.tryEmit(chosen.sumOf { it.amountSatang })
-            messages.tryEmit("Added ${chosen.size} from the statement")
-            val latest = chosen.maxOf { it.date }
-            selectedDate = latest
-            month = YearMonth.from(latest)
-        }
+        applyImport(chosen.map {
+            Expense(
+                amountSatang = it.amountSatang, category = it.category.name, epochDay = it.date.toEpochDay(),
+                note = it.name, time = it.time, profile = review.profile,
+            )
+        }, remove, null)
     }
 
     fun closePdf() {
