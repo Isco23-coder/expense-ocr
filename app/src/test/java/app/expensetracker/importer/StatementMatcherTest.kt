@@ -124,4 +124,38 @@ class StatementMatcherTest {
         val r = match(listOf(row(dec5, "15:00", 219, "Card payment", incoming = true), row(dec5, "12:00", 219, "Card payment")))
         assertEquals("Maybe refunded 5 Dec 15:00", r.items.single().hint)
     }
+
+    @Test fun everyWayAShopSaysRefundIsUnderstood() {
+        for (label in listOf(
+            "Grab - Refund", "Grab-Refund", "Grab - Refunded", "Grab (Refund)", "Refund : Grab", "Refund from Grab", "Refund Grab",
+            "Voided : Grab", "Void Grab", "Grab - Voided", "Grab Reversal", "Cancelled - Grab", "GRAB - REFUND", "Grab - Refurd", "Grab - Refund.",
+        )) {
+            val r = match(listOf(row(dec5, "18:13", 213, "Grab"), row(dec5, "17:55", 207, label, incoming = true), row(dec5, "17:50", 207, "Grab")))
+            assertEquals(label, listOf(21300L), r.items.map { it.amountSatang })
+            assertEquals(label, mapOf(dec5 to 1), r.refundedByDay)
+        }
+    }
+
+    @Test fun moneyBackWithoutAReadableLabelIsNeverTickedAsSpending() {
+        // Thai wording comes out of the scanner as noise.
+        for (noise in listOf("", "Auuuu", "GrabFin", "Grab - quiu")) {
+            val r = match(listOf(row(dec5, "17:55", 207, noise, incoming = true), row(dec5, "17:50", 207, "Grab")))
+            assertEquals("'$noise'", "Maybe refunded 5 Dec 17:55", r.items.single().hint)
+        }
+    }
+
+    @Test fun aRefundOfAnotherAmountIsMentioned() {
+        val r = match(listOf(row(dec5, "17:55", 50, "Grab - Refund", incoming = true), row(dec5, "17:50", 207, "Grab")))
+        assertEquals(listOf("฿50 refund from Grab, 5 Dec 17:55"), r.loose)
+        assertEquals(1, r.items.size)
+    }
+
+    @Test fun aSavedGrabRideThatWasRefundedIsOfferedForRemoval() {
+        val r = with(
+            listOf(row(dec5, "17:55", 207, "Grab - Refund", incoming = true), row(dec5, "17:50", 207, "Grab")),
+            mapOf(dec5 to listOf(StatementMatcher.Saved(20700, "17:50", 5, "Grab · 17:50"))),
+        )
+        assertEquals(listOf(5L), r.stillSaved.map { it.id })
+        assertEquals("Refunded 5 Dec 17:55", r.stillSaved.single().reason)
+    }
 }

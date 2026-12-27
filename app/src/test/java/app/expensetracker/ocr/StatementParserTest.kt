@@ -78,4 +78,82 @@ class StatementParserTest {
         assertEquals(listOf(false, true, true, false), rows.map { it.incoming })
         assertEquals(listOf("16:20", "16:07", "15:49", "15:49"), rows.map { it.time })
     }
+
+    /** From the picture to the result: logos read as text, Thai names as noise, and "Grab - Refund". */
+    @Test fun aRefundedRideIsNotCountedFromTheScreenshotOn() {
+        fun l(t: String, a: Int, b: Int, c: Int, d: Int) = OcrLine(t, a, b, c, d)
+        val lines = listOf(
+            l("Transaction", 355, 115, 568, 152), l("Share", 794, 118, 882, 150),
+            l("05 December 2026", 38, 236, 320, 268), l("Yesterday", 742, 236, 884, 270),
+            l("Grab", 50, 374, 124, 404), l("Grab", 174, 350, 252, 384), l("-฿ 213.00", 737, 350, 884, 382), l("18:13", 216, 408, 283, 434),
+            l("Grab", 50, 556, 124, 586), l("Grab - Refund", 174, 532, 394, 566), l("+฿ 207.00", 722, 532, 884, 564), l("17:55", 216, 590, 284, 616),
+            l("Grab", 50, 738, 124, 768), l("Grab", 174, 714, 252, 748), l("-B 207.00", 728, 714, 884, 746), l("17:50", 190, 772, 287, 798),
+            l("Su nudi", 174, 890, 570, 934), l("-฿ 112.00", 742, 896, 884, 928), l("16:56", 216, 954, 288, 980),
+            l("douuv", 174, 1078, 280, 1114), l("-฿ 5.00", 769, 1078, 884, 1110), l("16:50", 216, 1136, 290, 1162),
+            l("Transfer to MISS A T***", 174, 1624, 676, 1658), l("-฿ 830.00", 736, 1624, 884, 1656), l("15:51", 216, 1682, 282, 1708),
+        )
+        val rows = StatementParser.parse(lines, today)
+        assertEquals(listOf("Grab", "Grab - Refund", "Grab"), rows.take(3).map { it.name })
+        val r = kotlinx.coroutines.runBlocking { app.expensetracker.importer.StatementMatcher.match(rows) { emptyList() } }
+        assertEquals(listOf(21300L, 11200L, 500L, 83000L), r.items.map { it.amountSatang })
+        assertEquals(1, r.refundedByDay.values.sum())
+    }
+
+    /** A ride at 17:50 and its return at 17:55, with the return's amount as the recogniser gave it. */
+    private fun ride(name: String, vararg amount: OcrLine) = listOf(
+        line("05 December 2026", 45, 430),
+        line("Grab", 200, 565, 100), line("-฿ 213.00", 850, 565, 180), line("18:13", 250, 630, 90),
+        line(name, 200, 780, 250), *amount, line("17:55", 250, 845, 90),
+        line("Grab", 200, 990, 100), line("-฿ 207.00", 850, 990, 180), line("17:50", 250, 1055, 90),
+    )
+    private fun result(lines: List<OcrLine>) = kotlinx.coroutines.runBlocking {
+        app.expensetracker.importer.StatementMatcher.match(StatementParser.parse(lines, today)) { emptyList() }
+    }
+
+    @Test fun aSignReadApartFromItsAmountStillCounts() {
+        val cases = listOf(
+            arrayOf(line("+", 820, 780, 20), line("฿ 207.00", 850, 780, 180)),
+            arrayOf(line("+฿", 820, 780, 50), line("207.00", 890, 780, 140)),
+            arrayOf(line("+ ฿ 207.00", 820, 780, 210)),
+            arrayOf(OcrLine("+", 820, 795, 838, 812), line("B 207.00", 850, 780, 180)),
+        )
+        for (c in cases) {
+            // No refund wording at all: the plus and the equal amount are enough.
+            val r = result(ride("Grab", *c))
+            assertEquals(c.joinToString { it.text }, listOf(21300L), r.items.map { it.amountSatang })
+            assertEquals(1, r.refundedByDay.values.sum())
+        }
+        assertEquals(listOf(21300L), result(ride("Grab +", line("฿ 207.00", 850, 780, 180))).items.map { it.amountSatang })
+    }
+
+    @Test fun aMinusReadApartIsStillAPayment() {
+        val rows = StatementParser.parse(ride("LINE MAN", line("-", 820, 780, 20), line("฿ 90.00", 850, 780, 180)), today)
+        assertEquals(StatementRow(LocalDate.of(2026, 12, 5), "17:55", "LINE MAN", 9000, false, Category.FOOD), rows[1])
+        assertEquals(3, rows.size)
+    }
+
+    @Test fun aLostSignIsNeverGuessed() {
+        for (text in listOf("฿ 207.00", "tB 207.00")) {
+            // With the wording, it is a refund whatever the sign.
+            assertEquals(listOf(21300L), result(ride("Grab - Refund", line(text, 850, 780, 180))).items.map { it.amountSatang })
+            // Without it, both lines are shown but neither is ticked.
+            val r = result(ride("Grab", line(text, 850, 780, 180)))
+            assertEquals(listOf(21300L, 20700L, 20700L), r.items.map { it.amountSatang })
+            assertEquals(listOf(false, true, true), r.items.map { it.hint != null })
+        }
+        // A total at the top has no time under it, so it is not a row.
+        assertEquals(3, StatementParser.parse(ride("Grab", line("+฿ 207.00", 850, 780, 180)) + line("฿ 1,540.00", 850, 300, 180), today).size)
+    }
+
+    @Test fun plusAndMinusFarApartInTheListAreStillPaired() {
+        val lines = listOf(
+            line("05 December 2026", 45, 430),
+            line("Grab", 200, 565, 100), line("+฿ 207.00", 850, 565, 180), line("21:40", 250, 630, 90),
+            line("LINE MAN", 200, 780, 180), line("-฿ 90.00", 850, 780, 180), line("19:00", 250, 845, 90),
+            line("04 December 2026", 45, 970),
+            line("Grab", 200, 1110, 100), line("-฿ 207.00", 850, 1110, 180), line("17:50", 250, 1175, 90),
+        )
+        val r = result(lines)
+        assertEquals(listOf(null, "Maybe refunded 5 Dec 21:40"), r.items.map { it.hint })
+    }
 }

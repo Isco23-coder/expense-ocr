@@ -54,14 +54,14 @@ import app.expensetracker.model.Category
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatementSheet(items: List<StatementItem>, refunds: Map<java.time.LocalDate, Int>, stillSaved: List<RefundedSaved>, onAdd: (List<StatementItem>, Set<Long>) -> Unit, onCancel: () -> Unit) {
+fun StatementSheet(items: List<StatementItem>, refunds: Map<java.time.LocalDate, Int>, stillSaved: List<RefundedSaved>, loose: List<String>, onAdd: (List<StatementItem>, Set<Long>) -> Unit, onCancel: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onCancel,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = BgColor,
         shape = RoundedCornerShape(16.dp),
     ) {
-        StatementReview(items, onAdd, refunds, stillSaved)
+        StatementReview(items, onAdd, refunds, stillSaved, loose)
     }
 }
 
@@ -69,7 +69,7 @@ fun StatementSheet(items: List<StatementItem>, refunds: Map<java.time.LocalDate,
 @Composable
 fun StatementReview(
     items: List<StatementItem>, onAdd: (List<StatementItem>, Set<Long>) -> Unit,
-    refunds: Map<java.time.LocalDate, Int> = emptyMap(), stillSaved: List<RefundedSaved> = emptyList(),
+    refunds: Map<java.time.LocalDate, Int> = emptyMap(), stillSaved: List<RefundedSaved> = emptyList(), loose: List<String> = emptyList(),
 ) {
     val remove = remember { mutableStateMapOf<Long, Boolean>() }
     val removing = remove.filterValues { it }.keys
@@ -82,11 +82,15 @@ fun StatementReview(
         Text(if (items.isEmpty()) "No new payments" else if (items.size == 1) "1 payment found" else "${items.size} payments found", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         if (items.isNotEmpty()) Text(
             if (already > 0) "$already already saved on that day — left out. Tap a line to change."
-            else if (items.any { it.hint != null }) "Lines that may have been refunded aren't ticked. Tap a line to change."
+            else if (items.any { it.hint != null }) "Lines the app isn't sure about aren't ticked. Tap a line to change."
             else "All new. Tap a line to leave it out, tap the icon to change the category.",
             color = MutedColor, fontSize = 13.sp,
         )
         DaySummary(items, refunds)
+        if (loose.isNotEmpty()) Text(
+            "No payment of the same amount was found for: ${loose.joinToString("; ")}. Part of a payment may have been refunded.",
+            color = Warn, fontSize = 13.sp,
+        )
         LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 460.dp)) {
             refundedRows(stillSaved, removing) { remove[it] = remove[it] != true }
             itemsIndexed(items, key = { _, it -> it.key }) { i, item ->

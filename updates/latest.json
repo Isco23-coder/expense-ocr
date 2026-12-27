@@ -1,8 +1,8 @@
 {
-  "versionCode": 45,
-  "versionName": "1.24.0",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.24.0.apk",
-  "sha256": "fc434877f20dcfb62d057a8a809e9b140a5021618c1fac13aaf800db8a74086f",
+  "versionCode": 46,
+  "versionName": "1.24.1",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.24.1.apk",
+  "sha256": "3b25395430180f33fb2de3e856323b4e386411f00fc758067b69458868e5c403",
   "size": 28415497,
-  "notes": ["Voided and refunded payments in your transaction list no longer count as spending", "If a refunded payment is already saved, the import offers to remove it"]
+  "notes": ["Refunds are found by their plus and minus amounts, whatever the shop calls them (Grab - Refund, Voided...)", "A + or - the scanner reads apart from its amount is joined back, and unreadable ones are left unticked"]
 }

@@ -136,6 +136,9 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     /** Per day, how many payments in the picture were paid straight back (shown in the import summary). */
     var statementRefunds by mutableStateOf<Map<LocalDate, Int>>(emptyMap())
         private set
+    /** Refunds in the picture whose payment was not found. */
+    var statementLoose by mutableStateOf<List<String>>(emptyList())
+        private set
     /** Saved expenses the picture shows as refunded. */
     var statementStillSaved by mutableStateOf<List<RefundedSaved>>(emptyList())
         private set
@@ -242,6 +245,7 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             if (matched.items.any { !it.alreadySaved } || matched.stillSaved.isNotEmpty()) {
                 statementRefunds = matched.refundedByDay
                 statementStillSaved = matched.stillSaved
+                statementLoose = matched.loose
                 statement = matched.items
             }
             importSummary(batch, matched)?.let { messages.tryEmit(it) }

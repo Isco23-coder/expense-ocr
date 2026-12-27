@@ -21,6 +21,8 @@ data class StatementRow(
     val category: Category?,
     /** A payment that was paid straight back, or the money that came back for it: counted, never saved. */
     val refunded: Boolean = false,
+    /** The + or - could not be read, so nobody knows yet whether this was paid or came back. */
+    val signUnknown: Boolean = false,
 )
 
 /**
@@ -33,10 +35,19 @@ object StatementParser {
 
     // "-฿ 25.00", "+฿ 5,000.00", "- 25.00". OCR sometimes reads ฿ as B or as "8 ".
     private val bahtAmountRe =
-        Regex("""([+\-−–])\s*(?:[฿Bbß]\s*|8\s+)?(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})\s*(?:THB|บาท)?\s*$""")
+        Regex("""([+＋\-−–—])\s*(?:[฿Bbß]\s*|8\s+)?(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})\s*(?:THB|บาท)?\s*$""")
     // Kyat has no cents in daily use, so "-Ks 4,500" and "- 4,500 Ks" both count.
     private val kyatAmountRe =
-        Regex("""([+\-−–])\s*(?:Ks\.?\s*|MMK\s*)?(\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?\s*(?:Ks|MMK|ကျပ်)?\s*$""", RegexOption.IGNORE_CASE)
+        Regex("""([+＋\-−–—])\s*(?:Ks\.?\s*|MMK\s*)?(\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?\s*(?:Ks|MMK|ကျပ်)?\s*$""", RegexOption.IGNORE_CASE)
+    // The same amounts where the recogniser lost the sign or returned it as a piece of its own.
+    private val bareBahtRe = Regex("""(?:[฿Bbß]\s*|8\s+)?(\d{1,3}(?:,\d{3})+|\d{1,7})\.(\d{2})\s*(?:THB|บาท)?\s*$""")
+    private val bareKyatRe =
+        Regex("""(?:(?:Ks\.?|MMK)\s*(\d{1,3}(?:,\d{3})+|\d{1,9})|(\d{1,3}(?:,\d{3})+|\d{1,9})\s*(?:Ks|MMK|ကျပ်))\s*$""", RegexOption.IGNORE_CASE)
+    private val signPieceRe = Regex("""^([+＋\-−–—])\s*(?:[฿Bbß8]|Ks\.?|MMK)?$""", RegexOption.IGNORE_CASE)
+    private val signAtEndRe = Regex("""\s([+＋\-−–—])\s*(?:[฿Bbß]|Ks\.?|MMK)?$""", RegexOption.IGNORE_CASE)
+
+    private fun isPlus(sign: String) = sign == "+" || sign == "＋"
+
     private val timeRe = Regex("""(?<![\d:])([01]?\d|2[0-3])[.:]([0-5]\d)(?![\d:])""")
     private val months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
     private val wordDateRe = Regex("""(\d{1,2})\s*([A-Za-z]{3,9})\.?,?\s*(\d{4}|\d{2})\b""")
@@ -164,17 +175,44 @@ object StatementParser {
         }
     }
 
+    /** An amount in the list. [plus] is null when its sign could not be read; [before] is text on the same line. */
+    private data class Amount(val line: OcrLine, val satang: Long, val plus: Boolean?, val before: String)
+
     /** Returns the rows, or an empty list when the picture is not a transaction list. */
     fun parse(lines: List<OcrLine>, today: LocalDate = LocalDate.now(), currency: Currency = Currency.THB): List<StatementRow> {
         parseTable(lines).takeIf { it.isNotEmpty() }?.let { return it }
         val amountRe = if (currency == Currency.MMK) kyatAmountRe else bahtAmountRe
         val sorted = lines.filter { it.text.isNotBlank() }.sortedBy { it.centerY }
-        val amounts = sorted.mapNotNull { l -> amountRe.find(l.text.trim())?.let { l to it } }
-        if (amounts.isEmpty()) return emptyList()
+        val signed = sorted.mapNotNull { l ->
+            amountRe.find(l.text.trim())?.let { m ->
+                val satang = m.groupValues[2].replace(",", "").toLong() * 100 + (m.groupValues[3].toLongOrNull() ?: 0L)
+                Amount(l, satang, isPlus(m.groupValues[1]), l.text.substring(0, l.text.indexOf(m.value)).trim())
+            }
+        }
+        val pieces = sorted.filter { signPieceRe.matches(it.text.trim()) }
+        val bareRe = if (currency == Currency.MMK) bareKyatRe else bareBahtRe
+        val bare = sorted.filter { l -> signed.none { it.line === l } }.mapNotNull { l ->
+            val text = l.text.trim()
+            val m = bareRe.find(text) ?: return@mapNotNull null
+            val satang = if (currency == Currency.MMK) (m.groupValues[1] + m.groupValues[2]).replace(",", "").toLong() * 100
+            else m.groupValues[1].replace(",", "").toLong() * 100 + m.groupValues[2].toLong()
+            // A sign standing apart belongs to the amount right after it, or ends the name before it.
+            val apart = sorted.filter { it !== l && it.right <= l.left + l.height && kotlin.math.abs(it.centerY - l.centerY) < l.height }
+            val sign = apart.filter { it in pieces }.maxByOrNull { it.right }?.let { signPieceRe.find(it.text.trim()) }
+                ?: apart.firstNotNullOfOrNull { signAtEndRe.find(it.text.trimEnd()) }
+            // One or two characters stuck to the amount are a misread sign ("tB 207.00"), not a name.
+            val before = text.substring(0, m.range.first).trim().takeIf { it.length > 2 }.orEmpty()
+            Amount(l, satang, sign?.let { isPlus(it.groupValues[1]) }, before)
+        }
+        // An amount without any sign is a row only in the amount column of a list that has signs.
+        val known = signed + bare.filter { it.plus != null }
+        val column = known.map { it.line.right }.sorted().let { it.getOrNull(it.size / 2) } ?: return emptyList()
+        val amounts = (known + bare.filter { it.plus == null && kotlin.math.abs(it.line.right - column) < it.line.height * 2 })
+            .sortedBy { it.line.centerY }
 
         val headers = sorted.mapNotNull { l ->
             val t = l.text.trim()
-            if (amountRe.containsMatchIn(t) || t.length > 30) return@mapNotNull null
+            if (amounts.any { it.line === l } || t.length > 30) return@mapNotNull null
             val d = dateOf(t) ?: when (t.lowercase()) {
                 "today" -> today
                 "yesterday" -> today.minusDays(1)
@@ -182,11 +220,10 @@ object StatementParser {
             }
             d?.takeIf { !it.isAfter(today) }?.let { l to it }
         }
-        val used = amounts.map { it.first }.toSet() + headers.map { it.first }.toSet()
+        val used = amounts.map { it.line }.toSet() + pieces + headers.map { it.first }.toSet()
 
-        val rows = amounts.map { (line, m) ->
+        val rows = amounts.mapNotNull { (line, satang, plus, before) ->
             val h = line.height
-            val before = line.text.substring(0, line.text.indexOf(m.value)).trim()
             // Where the amount column starts (the whole line, when name and amount came as one).
             val amountLeft = if (before.isEmpty()) line.left else line.right
             // The name sits to the left on the same height; the time just under the name.
@@ -195,23 +232,25 @@ object StatementParser {
                     it !in used && !isTime(it.text) && it.right <= amountLeft + h &&
                         kotlin.math.abs(it.centerY - line.centerY) < h
                 }.minByOrNull { kotlin.math.abs(it.centerY - line.centerY) }?.text?.trim().orEmpty()
-            }
+            }.replace(signAtEndRe, "")
             val time = sorted.filter {
                 it !in used && isTime(it.text) && it.right <= amountLeft + h &&
                     it.centerY > line.centerY - h / 2 && it.centerY - line.centerY < h * 3
             }.minByOrNull { it.centerY - line.centerY }?.let { t ->
                 timeRe.find(t.text)!!.let { "%02d:%s".format(it.groupValues[1].toInt(), it.groupValues[2]) }
             }
+            // Totals and balances have no time under them.
+            if (plus == null && time == null) return@mapNotNull null
             val date = headers.lastOrNull { it.first.centerY < line.centerY }?.second
-            val whole = m.groupValues[2].replace(",", "").toLong()
             StatementRow(
                 date = date,
                 time = time,
                 name = name,
-                amountSatang = whole * 100 + (m.groupValues[3].toLongOrNull() ?: 0L),
+                amountSatang = satang,
                 // "Voided : SHOP" gives the money back, even if its plus sign was misread.
-                incoming = m.groupValues[1] == "+" || Refunds.isVoid(name),
+                incoming = plus == true || Refunds.isVoid(name),
                 category = ReceiptReader.findCategory(name),
+                signUnknown = plus == null && !Refunds.isVoid(name),
             )
         }
         // A single signed amount with no date header is more likely a slip than a list.

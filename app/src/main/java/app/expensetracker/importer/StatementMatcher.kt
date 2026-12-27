@@ -5,6 +5,7 @@ import app.expensetracker.data.minutesApart
 import app.expensetracker.data.sameMoment
 import app.expensetracker.ocr.Refunds
 import app.expensetracker.ocr.StatementRow
+import app.expensetracker.ui.money
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -27,6 +28,8 @@ object StatementMatcher {
         val refundedByDay: Map<LocalDate, Int> = emptyMap(),
         /** Expenses in the wallet whose money came back. */
         val stillSaved: List<RefundedSaved> = emptyList(),
+        /** Refunds the list shows whose payment was not found, in words. */
+        val loose: List<String> = emptyList(),
     )
 
     /** An expense already saved: its amount and, when known, the time it was paid. */
@@ -39,13 +42,20 @@ object StatementMatcher {
 
     /** [savedOn] returns what is already saved on an epoch day. */
     suspend fun match(rows: List<StatementRow>, savedOn: suspend (Long) -> List<Saved>): Result {
-        val payments = unique(rows.filter { !it.incoming })
+        // A line whose sign was lost in one picture may be readable in another.
+        fun line(r: StatementRow) = listOf(r.date, r.time, r.amountSatang, r.name)
+        val clear = rows.filter { !it.signUnknown }.map(::line).toSet()
+        val payments = unique(rows.filter { !it.incoming && !(it.signUnknown && line(it) in clear) })
         val back = unique(rows.filter { it.incoming && !it.refunded })
         // Payments the picture already showed as paid back take no part in the pairing.
-        val open = payments.indices.filter { !payments[it].refunded }
+        val open = payments.indices.filter { !payments[it].refunded && !payments[it].signUnknown }
         val pairs = Refunds.pair(open.map { payments[it] }, back).mapKeys { open[it.key] }
+        // A line without a readable sign may itself be the money coming back for an earlier payment.
+        val unclear = payments.filter { it.signUnknown }
+        val rest = open.filter { it !in pairs }
+        val doubt = Refunds.pair(rest.map { payments[it] }, unclear).entries.associate { rest[it.key] to unclear[it.value.first] }
         fun gone(i: Int) = payments[i].refunded || pairs[i]?.second == Refunds.Kind.SURE
-        fun came(i: Int) = pairs[i]?.let { back[it.first] }?.let { r -> listOfNotNull(r.date?.format(dayFormat), r.time).joinToString(" ") }
+        fun came(i: Int) = (pairs[i]?.let { back[it.first] } ?: doubt[i])?.let { r -> listOfNotNull(r.date?.format(dayFormat), r.time).joinToString(" ") }
 
         val savedDays = HashMap<Long, List<Saved>>()
         suspend fun saved(day: Long) = savedDays[day] ?: savedOn(day).also { savedDays[day] = it }
@@ -76,8 +86,10 @@ object StatementMatcher {
         }
         // A void whose payment is not in these pictures: the payment may have been saved earlier.
         val taken = pairs.values.map { it.first }.toSet()
+        val loose = mutableListOf<String>()
         back.forEachIndexed { b, r ->
             if (b in taken || !Refunds.isVoid(r.name)) return@forEachIndexed
+            var found = false
             for (ago in 0L..3L) {
                 val day = r.date!!.minusDays(ago)
                 val list = saved(day.toEpochDay())
@@ -87,8 +99,10 @@ object StatementMatcher {
                 }.maxByOrNull { list[it].time?.padStart(5, '0') ?: "" } ?: continue
                 used += day.toEpochDay() to j
                 still(list[j], day, r.name, "Maybe refunded " + listOfNotNull(r.date.format(dayFormat), r.time).joinToString(" "))
+                found = true
                 break
             }
+            if (!found) loose += "${money(r.amountSatang)} refund from ${Refunds.shopOf(r.name)}, " + listOfNotNull(r.date!!.format(dayFormat), r.time).joinToString(" ")
         }
 
         val items = payments.mapIndexedNotNull { i, row ->
@@ -101,7 +115,11 @@ object StatementMatcher {
                 amountSatang = row.amountSatang,
                 category = row.category ?: Category.OTHER,
                 alreadySaved = i in matched,
-                hint = if (i in matched) null else came(i)?.let { "Maybe refunded $it" },
+                hint = when {
+                    i in matched -> null
+                    row.signUnknown -> "Couldn't read + or −, so this may be money back"
+                    else -> came(i)?.let { "Maybe refunded $it" }
+                },
             )
         }
         return Result(
@@ -109,6 +127,7 @@ object StatementMatcher {
             incoming = back.size - taken.size,
             refundedByDay = payments.indices.filter { gone(it) }.groupingBy { payments[it].date!! }.eachCount(),
             stillSaved = stillSaved,
+            loose = loose,
         )
     }
 

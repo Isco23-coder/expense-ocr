@@ -9,23 +9,51 @@ object Refunds {
     /** SURE: the payment never happened in the end. MAYBE: it looks like it, a person decides. */
     enum class Kind { SURE, MAYBE }
 
-    private val voidRe = Regex("""^\W*(?:void(?:ed)?|refund(?:ed)?|reversal|reversed|cancell?ed)\b\s*[:;.\-]*\s*(?:of|for|from)?\s*""", RegexOption.IGNORE_CASE)
     private const val SURE_MINUTES = 10L
     private const val MAX_DAYS = 3L
 
-    /** The list itself says the money of an earlier payment came back: "Voided : SHOP". */
-    fun isVoid(name: String): Boolean = voidRe.containsMatchIn(name)
+    private val labels = listOf("void", "voided", "refund", "refunded", "refunds", "reversal", "reversed", "cancelled", "canceled")
+    private val wordRe = Regex("""[\p{L}\p{N}]+""")
 
-    private fun key(name: String) = voidRe.replace(name, "").lowercase().filter { it.isLetterOrDigit() }
+    /** "refund" and the like, also with one letter misread in the longer words ("Refurd"). */
+    private fun isLabel(word: String): Boolean {
+        val w = word.lowercase()
+        return labels.any { l -> w == l || (l.length >= 6 && w.length >= 5 && distance(w, l) <= 1) }
+    }
 
-    /** A void names the same shop, often cut shorter and with a letter misread. */
-    private fun sameShop(void: String, payment: String): Boolean {
-        val a = key(void).take(12)
-        val b = key(payment).take(a.length)
-        return a.length >= 3 && b.length >= 3 && distance(a, b) <= a.length / 4
+    /**
+     * The list itself says the money of an earlier payment came back. Shops word it differently:
+     * "Voided : SHOP", "Grab - Refund", "Refund from SHOP". It is the first or the last word.
+     */
+    fun isVoid(name: String): Boolean {
+        val words = wordRe.findAll(name).map { it.value }.toList()
+        return words.isNotEmpty() && (isLabel(words.first()) || isLabel(words.last()))
+    }
+
+    private val fillers = setOf("from", "of", "for")
+
+    /** The shop's name without the refund wording, spaces and signs. */
+    private fun key(name: String): String {
+        val words = wordRe.findAll(name).map { it.value.lowercase() }.toList()
+        val rest = words.filterNot(::isLabel)
+        return (if (rest.size < words.size && rest.firstOrNull() in fillers) rest.drop(1) else rest).joinToString("")
+    }
+
+    /** The same shop, though one name may be cut shorter or have a letter misread. */
+    private fun sameShop(x: String, y: String): Boolean {
+        val a = key(x)
+        val b = key(y)
+        val n = minOf(a.length, b.length, 12)
+        return n >= 3 && distance(a.take(n), b.take(n)) <= n / 4
     }
 
     private fun sameName(x: String, y: String): Boolean = key(x).let { it.length >= 3 && it == key(y) }
+
+    /** Money from a person or your own bank: it has nothing to do with a payment of the same size. */
+    private val transferRe = Regex("""\b(transfer|received?|top.?up|cash.?in|deposit|i?banking|salary|bayiibanking\w*)\b""", RegexOption.IGNORE_CASE)
+
+    /** Returned money as a person would read it: "Grab" for "Grab - Refund". */
+    fun shopOf(name: String): String = wordRe.findAll(name).map { it.value }.filterNot(::isLabel).joinToString(" ").ifBlank { "a shop" }
 
     private fun distance(a: String, b: String): Int {
         var prev = IntArray(b.length + 1) { it }
@@ -60,9 +88,11 @@ object Refunds {
                 val kind = when {
                     void && sameShop(r.name, o.name) -> Kind.SURE
                     void -> Kind.MAYBE
-                    !sameName(r.name, o.name) -> return@mapNotNull null
-                    from != null && to != null && gap <= SURE_MINUTES -> Kind.SURE
-                    else -> Kind.MAYBE
+                    sameName(r.name, o.name) -> if (from != null && to != null && gap <= SURE_MINUTES) Kind.SURE else Kind.MAYBE
+                    // The very same amount came back later without saying why (or in Thai, which the
+                    // scanner can't read). Unless it is a transfer, never call that spending unasked.
+                    !transferRe.containsMatchIn(r.name) -> Kind.MAYBE
+                    else -> return@mapNotNull null
                 }
                 Triple(p, gap, kind)
             }.minWithOrNull(compareBy({ it.third }, { it.second })) ?: continue
