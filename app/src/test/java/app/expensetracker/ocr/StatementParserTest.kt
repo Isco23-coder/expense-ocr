@@ -156,4 +156,13 @@ class StatementParserTest {
         val r = result(lines)
         assertEquals(listOf(null, "Maybe refunded 5 Dec 21:40"), r.items.map { it.hint })
     }
+
+    @Test fun aPaymentWithoutAReadableAmountIsReported() {
+        val d5 = LocalDate.of(2026, 12, 5)
+        val clock = line("00:18", 30, 44, 80)
+        assertEquals(emptyList<UnreadLine>(), StatementParser.read(trueMoney + clock, today).unread)
+        val lost = trueMoney.filter { it.text != "-฿ 105.00" } + clock
+        assertEquals(listOf(UnreadLine(d5, "00:40")), StatementParser.read(lost, today).unread)
+        assertEquals(7, StatementParser.read(lost, today).rows.size)
+    }
 }

@@ -23,7 +23,17 @@ data class StatementRow(
     val refunded: Boolean = false,
     /** The + or - could not be read, so nobody knows yet whether this was paid or came back. */
     val signUnknown: Boolean = false,
+    /** Which picture of the import it was read from: overlapping pictures repeat lines, one picture does not. */
+    val picture: Int = 0,
+    /** No date header stood above it, so [date] is only a guess. */
+    val dateGuessed: Boolean = false,
 )
+
+/** A payment that is visibly in the picture but whose amount could not be read. */
+data class UnreadLine(val date: LocalDate?, val time: String)
+
+/** Everything read from one picture of a list. */
+data class Listing(val rows: List<StatementRow>, val unread: List<UnreadLine> = emptyList())
 
 /**
  * Reads a screenshot of a transaction LIST (TrueMoney "Transaction", K PLUS / Krungsri
@@ -119,7 +129,7 @@ object StatementParser {
      * "24/12/2026 14:12:27", then a type, money out (-60.00) or in (201.00), a details column and two
      * balances. A payment that was paid back for the same amount within ten minutes cancels out.
      */
-    internal fun parseTable(lines: List<OcrLine>): List<StatementRow> {
+    internal fun parseTable(lines: List<OcrLine>): Listing {
         val words = words(lines).sortedBy { it.centerY }
         // A row starts at a date with a time right after it on the same height.
         val anchors = words.filter { dateWord.matches(it.text) }.mapNotNull { d ->
@@ -127,8 +137,10 @@ object StatementParser {
                 .minByOrNull { it.left } ?: return@mapNotNull null
             Triple(d, t, d.centerY)
         }.sortedBy { it.third }
-        if (anchors.size < 2) return emptyList()
+        if (anchors.size < 2) return Listing(emptyList())
         data class Raw(val at: java.time.LocalDateTime, val name: String, val satang: Long, val incoming: Boolean)
+        val unread = mutableListOf<Pair<OcrLine, UnreadLine>>()
+        val rowLefts = mutableListOf<Int>()
         val raws = anchors.mapIndexedNotNull { i, (d, t, _) ->
             val dm = dateWord.matchEntire(d.text)!!
             val tm = timeWord.matchEntire(t.text)!!
@@ -140,7 +152,11 @@ object StatementParser {
             val band = words.filter { it !== d && it !== t && it.centerY >= top && it.centerY < end && it.left > d.right - d.height }
             // The two rightmost numbers are the balances; the one before them is the amount.
             val numbers = band.filter { plainNumber.matches(it.text) }.sortedBy { it.left }
-            if (numbers.size < 3) return@mapIndexedNotNull null
+            if (numbers.size < 3) {
+                unread += d to UnreadLine(at.toLocalDate(), "%02d:%02d".format(at.hour, at.minute))
+                return@mapIndexedNotNull null
+            }
+            rowLefts += d.left
             val amountWord = numbers[numbers.size - 3]
             val am = plainNumber.matchEntire(amountWord.text)!!
             val satang = am.groupValues[2].replace(",", "").replace(".", "").toLong() * 100 + am.groupValues[3].toLong()
@@ -157,7 +173,7 @@ object StatementParser {
             else am.groupValues[1].isEmpty() || am.groupValues[1] == "+"
             Raw(at, friendlyDetail(detail), satang, incoming)
         }
-        if (raws.size < 2) return emptyList()
+        if (raws.size < 2) return Listing(emptyList())
         val ordered = raws.sortedBy { it.at }
         val cancelled = HashSet<Raw>()
         ordered.filter { it.incoming }.forEach { back ->
@@ -166,21 +182,28 @@ object StatementParser {
                     !o.at.isAfter(back.at) && java.time.Duration.between(o.at, back.at).toMinutes() <= 10
             }?.let { cancelled += it; cancelled += back }
         }
-        return ordered.map { r ->
+        val rows = ordered.map { r ->
             StatementRow(
                 date = r.at.toLocalDate(), time = "%02d:%02d".format(r.at.hour, r.at.minute), name = r.name,
                 amountSatang = r.satang, incoming = r.incoming, category = ReceiptReader.findCategory(r.name),
                 refunded = r in cancelled,
             )
         }
+        // Only what stands in the date column is a row; the printing date in a corner is not.
+        val column = rowLefts.sorted()[rowLefts.size / 2]
+        return Listing(rows, unread.filter { (d, _) -> kotlin.math.abs(d.left - column) < d.height * 2 }.map { it.second })
     }
 
     /** An amount in the list. [plus] is null when its sign could not be read; [before] is text on the same line. */
     private data class Amount(val line: OcrLine, val satang: Long, val plus: Boolean?, val before: String)
 
     /** Returns the rows, or an empty list when the picture is not a transaction list. */
-    fun parse(lines: List<OcrLine>, today: LocalDate = LocalDate.now(), currency: Currency = Currency.THB): List<StatementRow> {
-        parseTable(lines).takeIf { it.isNotEmpty() }?.let { return it }
+    fun parse(lines: List<OcrLine>, today: LocalDate = LocalDate.now(), currency: Currency = Currency.THB): List<StatementRow> =
+        read(lines, today, currency).rows
+
+    /** Like [parse], and also says which payments could not be read. */
+    fun read(lines: List<OcrLine>, today: LocalDate = LocalDate.now(), currency: Currency = Currency.THB): Listing {
+        parseTable(lines).takeIf { it.rows.isNotEmpty() }?.let { return it }
         val amountRe = if (currency == Currency.MMK) kyatAmountRe else bahtAmountRe
         val sorted = lines.filter { it.text.isNotBlank() }.sortedBy { it.centerY }
         val signed = sorted.mapNotNull { l ->
@@ -206,7 +229,7 @@ object StatementParser {
         }
         // An amount without any sign is a row only in the amount column of a list that has signs.
         val known = signed + bare.filter { it.plus != null }
-        val column = known.map { it.line.right }.sorted().let { it.getOrNull(it.size / 2) } ?: return emptyList()
+        val column = known.map { it.line.right }.sorted().let { it.getOrNull(it.size / 2) } ?: return Listing(emptyList())
         val amounts = (known + bare.filter { it.plus == null && kotlin.math.abs(it.line.right - column) < it.line.height * 2 })
             .sortedBy { it.line.centerY }
 
@@ -222,6 +245,7 @@ object StatementParser {
         }
         val used = amounts.map { it.line }.toSet() + pieces + headers.map { it.first }.toSet()
 
+        val timesUsed = mutableListOf<OcrLine>()
         val rows = amounts.mapNotNull { (line, satang, plus, before) ->
             val h = line.height
             // Where the amount column starts (the whole line, when name and amount came as one).
@@ -237,6 +261,7 @@ object StatementParser {
                 it !in used && isTime(it.text) && it.right <= amountLeft + h &&
                     it.centerY > line.centerY - h / 2 && it.centerY - line.centerY < h * 3
             }.minByOrNull { it.centerY - line.centerY }?.let { t ->
+                timesUsed += t
                 timeRe.find(t.text)!!.let { "%02d:%s".format(it.groupValues[1].toInt(), it.groupValues[2]) }
             }
             // Totals and balances have no time under them.
@@ -254,6 +279,16 @@ object StatementParser {
             )
         }
         // A single signed amount with no date header is more likely a slip than a list.
-        return if (rows.size >= 2 || headers.isNotEmpty()) rows else emptyList()
+        if (rows.size < 2 && headers.isEmpty()) return Listing(emptyList())
+        // A time in the column of times that no amount claimed: a payment whose amount was not read.
+        val top = (headers.map { it.first.centerY } + rows.indices.mapNotNull { amounts.getOrNull(it)?.line?.centerY }).minOrNull() ?: 0
+        val timeColumn = timesUsed.map { it.right }.sorted().let { it.getOrNull(it.size / 2) }
+        val unread = if (timeColumn == null) emptyList() else sorted.filter {
+            it !in timesUsed && it !in used && isTime(it.text) && it.centerY > top && kotlin.math.abs(it.right - timeColumn) < it.height * 2
+        }.map { t ->
+            val m = timeRe.find(t.text)!!
+            UnreadLine(headers.lastOrNull { it.first.centerY < t.centerY }?.second, "%02d:%s".format(m.groupValues[1].toInt(), m.groupValues[2]))
+        }
+        return Listing(rows, unread)
     }
 }

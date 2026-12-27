@@ -137,4 +137,13 @@ class PdfStatementTest {
         assertEquals(1, r.saved)
         assertEquals(r.rows, r.missing.size + r.check.size + r.saved + r.paidBack + r.moneyIn)
     }
+
+    @Test fun moneyBackUnderOtherDetailsIsADoubtAndATransferIsNot() {
+        fun row(h: Int, signed: Long, detail: String) = LedgerRow(1, dec(5).atTime(h, 0), signed, 0, signed, detail)
+        fun later(detail: String) = Ledger(listOf(row(9, -20700, "Shop_onlinepayment"), row(12, 20700, detail)), 1, emptyList()).returnedLater
+        assertEquals(setOf(0), later("Refund_shop").keys)
+        assertEquals(setOf(0), later("merchant_adjust").keys)
+        assertEquals(emptySet<Int>(), later("promptpay_in").keys)
+        assertEquals(emptySet<Int>(), later("bayiibanking").keys)
+    }
 }

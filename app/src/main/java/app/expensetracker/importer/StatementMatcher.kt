@@ -5,6 +5,7 @@ import app.expensetracker.data.minutesApart
 import app.expensetracker.data.sameMoment
 import app.expensetracker.ocr.Refunds
 import app.expensetracker.ocr.StatementRow
+import app.expensetracker.ocr.UnreadLine
 import app.expensetracker.ui.money
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -35,18 +36,34 @@ object StatementMatcher {
     /** An expense already saved: its amount and, when known, the time it was paid. */
     data class Saved(val amountSatang: Long, val time: String?, val id: Long = 0, val note: String = "")
 
-    /** One entry per line, however many screenshots show it. A refund seen in any of them counts. */
-    private fun unique(rows: List<StatementRow>) = rows.filter { it.date != null }
-        .groupBy { listOf(it.date, it.time, it.amountSatang, it.name) }
-        .map { (_, same) -> same.first().copy(refunded = same.any { it.refunded }) }
+    /**
+     * Every line once, however many pictures show it. The same amount at the same minute in two pictures
+     * is the same line, whatever its name says: Thai names come out of the scanner differently each time.
+     * Two such lines in ONE picture are two payments. The picture that shows most of them, most clearly, counts.
+     */
+    private fun once(rows: List<StatementRow>): List<StatementRow> {
+        val sure = rows.filter { !it.dateGuessed }
+        // A line above the first date header is often in the next picture too, under its real date.
+        val placed = rows.filter { g ->
+            g.date != null && !(g.dateGuessed && g.time != null && sure.any { it.picture != g.picture && it.time == g.time && it.amountSatang == g.amountSatang })
+        }
+        return placed.groupBy { listOf(it.date, it.time, it.amountSatang, if (it.time == null) it.name else null) }.flatMap { (_, same) ->
+            same.groupBy { it.picture }.values
+                .sortedWith(compareBy({ -it.size }, { p -> p.count { it.signUnknown } })).first()
+                .map { r -> r.copy(refunded = same.any { it.refunded && it.incoming == r.incoming }) }
+        }
+    }
+
+    /** Payments seen in a picture without a readable amount, unless another picture shows them. */
+    fun unread(lines: List<UnreadLine>, rows: List<StatementRow>): List<String> =
+        lines.distinct().filter { u -> rows.none { it.time == u.time && (u.date == null || it.dateGuessed || it.date == u.date) } }
+            .map { u -> listOfNotNull(u.date?.format(dayFormat), u.time).joinToString(" ") }
 
     /** [savedOn] returns what is already saved on an epoch day. */
     suspend fun match(rows: List<StatementRow>, savedOn: suspend (Long) -> List<Saved>): Result {
-        // A line whose sign was lost in one picture may be readable in another.
-        fun line(r: StatementRow) = listOf(r.date, r.time, r.amountSatang, r.name)
-        val clear = rows.filter { !it.signUnknown }.map(::line).toSet()
-        val payments = unique(rows.filter { !it.incoming && !(it.signUnknown && line(it) in clear) })
-        val back = unique(rows.filter { it.incoming && !it.refunded })
+        val lines = once(rows)
+        val payments = lines.filter { !it.incoming }
+        val back = lines.filter { it.incoming && !it.refunded }
         // Payments the picture already showed as paid back take no part in the pairing.
         val open = payments.indices.filter { !payments[it].refunded && !payments[it].signUnknown }
         val pairs = Refunds.pair(open.map { payments[it] }, back).mapKeys { open[it.key] }
@@ -118,7 +135,9 @@ object StatementMatcher {
                 hint = when {
                     i in matched -> null
                     row.signUnknown -> "Couldn't read + or −, so this may be money back"
-                    else -> came(i)?.let { "Maybe refunded $it" }
+                    came(i) != null -> "Maybe refunded ${came(i)}"
+                    row.dateGuessed -> "The picture doesn't show its day"
+                    else -> null
                 },
             )
         }

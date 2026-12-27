@@ -1,5 +1,6 @@
 package app.expensetracker.statement
 
+import app.expensetracker.ocr.Refunds
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.math.abs
@@ -34,6 +35,7 @@ data class Ledger(val rows: List<LedgerRow>, val pages: Int, val problems: List<
     init {
         val back = HashSet<Int>()
         val later = HashMap<Int, LocalDateTime>()
+        val matched = HashSet<Int>()
         rows.forEachIndexed { i, r ->
             if (r.signed <= 0) return@forEachIndexed
             val j = (i - 1 downTo 0).firstOrNull { k ->
@@ -42,6 +44,16 @@ data class Ledger(val rows: List<LedgerRow>, val pages: Int, val problems: List<
                     !o.at.isAfter(r.at) && Duration.between(o.at, r.at).toDays() < 3
             } ?: return@forEachIndexed
             if (Duration.between(rows[j].at, r.at).toMinutes() <= 10) back += j else later[j] = r.at
+            matched += i
+        }
+        // The same amount came back under other details: likely a refund, so a person decides.
+        rows.forEachIndexed { i, r ->
+            if (r.signed <= 0 || i in matched || Refunds.isTransfer(r.detail.replace('_', ' '))) return@forEachIndexed
+            val j = (i - 1 downTo 0).firstOrNull { k ->
+                val o = rows[k]
+                o.out && k !in back && k !in later && o.amount == r.amount && !o.at.isAfter(r.at) && Duration.between(o.at, r.at).toDays() < 3
+            } ?: return@forEachIndexed
+            later[j] = r.at
         }
         paidBack = back
         returnedLater = later

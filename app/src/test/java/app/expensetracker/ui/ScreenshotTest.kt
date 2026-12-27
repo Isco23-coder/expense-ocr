@@ -309,6 +309,7 @@ class ScreenshotTest {
                     item(2, "11:20", "SHOPEEP*SHOPEE", 57000, Category.SHOPPING, "Maybe refunded 26 Dec 14:02")),
                 { _, _ -> }, mapOf(d to 2),
                 listOf(app.expensetracker.importer.RefundedSaved(1, "WWW.2C2P.COM*2C2P BOLT BA...", 26100, d, "15:49", "Refunded 26 Dec 16:07")),
+                listOf("Couldn't read the amount at 26 Dec 16:50. Add it by hand, or take the screenshot again."),
             )
         }
     }

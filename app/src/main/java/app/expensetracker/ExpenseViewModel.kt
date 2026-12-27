@@ -136,8 +136,8 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
     /** Per day, how many payments in the picture were paid straight back (shown in the import summary). */
     var statementRefunds by mutableStateOf<Map<LocalDate, Int>>(emptyMap())
         private set
-    /** Refunds in the picture whose payment was not found. */
-    var statementLoose by mutableStateOf<List<String>>(emptyList())
+    /** What the person should know about the picture: unread lines, refunds without a payment. */
+    var statementWarnings by mutableStateOf<List<String>>(emptyList())
         private set
     /** Saved expenses the picture shows as refunded. */
     var statementStillSaved by mutableStateOf<List<RefundedSaved>>(emptyList())
@@ -245,11 +245,17 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
             if (matched.items.any { !it.alreadySaved } || matched.stillSaved.isNotEmpty()) {
                 statementRefunds = matched.refundedByDay
                 statementStillSaved = matched.stillSaved
-                statementLoose = matched.loose
+                statementWarnings = importWarnings(batch, matched)
                 statement = matched.items
             }
             importSummary(batch, matched)?.let { messages.tryEmit(it) }
         }
+    }
+
+    private fun importWarnings(b: PictureImporter.Batch, m: StatementMatcher.Result): List<String> = buildList {
+        val unread = StatementMatcher.unread(b.unread, b.rows)
+        if (unread.isNotEmpty()) add("Couldn't read the amount at ${unread.joinToString(", ")}. Add it by hand, or take the screenshot again.")
+        if (m.loose.isNotEmpty()) add("No payment of the same amount was found for: ${m.loose.joinToString("; ")}. Part of a payment may have been refunded.")
     }
 
     private fun importSummary(b: PictureImporter.Batch, m: StatementMatcher.Result): String? = buildList {
@@ -258,6 +264,9 @@ class ExpenseViewModel(app: Application) : AndroidViewModel(app) {
         if (b.unrelated > 0) add(plural(b.unrelated, "That picture isn't a receipt or payment — not added", "# pictures aren't receipts or payments — not added"))
         if (b.failed > 0) add(plural(b.failed, "1 picture couldn't be opened", "# pictures couldn't be opened"))
         b.lastError?.let { add("Error: $it") }
+        val sheet = m.items.any { !it.alreadySaved } || m.stillSaved.isNotEmpty()
+        if (!sheet) addAll(importWarnings(b, m))
+        if (b.rows.isNotEmpty() && m.items.isEmpty() && m.refundedByDay.isEmpty() && !sheet && b.lastError == null) add("The list only shows money coming in, so nothing was added")
         if (m.items.isEmpty() && m.refundedByDay.isNotEmpty() && m.stillSaved.isEmpty()) add("Every payment in the list was refunded, so nothing was added")
         if (m.items.isNotEmpty() && m.items.all { it.alreadySaved } && m.stillSaved.isEmpty()) {
             add("All ${m.items.size} payments in the list are already saved" + if (m.incoming > 0) " (${m.incoming} incoming skipped)" else "")

@@ -57,7 +57,7 @@ class StatementMatcherTest {
         val r = match(
             listOf(
                 row(dec4, "11:19", 89, "LINE MAN"),
-                row(dec4, "11:19", 89, "LINE MAN"), // same line on an overlapping screenshot
+                row(dec4, "11:19", 89, "LINE MAN").copy(picture = 1), // same line on an overlapping screenshot
                 row(dec4, "11:19", 5000, "iBanking", incoming = true),
             )
         )
@@ -92,7 +92,7 @@ class StatementMatcherTest {
 
     @Test fun aVoidInAnotherScreenshotStillCounts() {
         // Overlapping pictures: the voids are seen twice and must cancel only one payment each.
-        val more = rides + rides.take(3) + row(dec26, "09:00", 261, bolt)
+        val more = rides + rides.take(3).map { it.copy(picture = 1) } + row(dec26, "09:00", 261, bolt)
         assertEquals(listOf(11200L, 20500L, 26100L), match(more).items.map { it.amountSatang })
         assertEquals("09:00", match(more).items.last().time)
     }
@@ -157,5 +157,34 @@ class StatementMatcherTest {
         )
         assertEquals(listOf(5L), r.stillSaved.map { it.id })
         assertEquals("Refunded 5 Dec 17:55", r.stillSaved.single().reason)
+    }
+
+    // ---------- overlapping pictures ----------
+
+    @Test fun aThaiShopReadDifferentlyInTwoPicturesIsOnePayment() {
+        val r = match(listOf(row(dec5, "16:56", 112, "Su nudi"), row(dec5, "16:56", 112, "nu nuuni").copy(picture = 1), row(dec5, "16:50", 5, "douuv").copy(picture = 1)))
+        assertEquals(listOf(11200L, 500L), r.items.map { it.amountSatang })
+    }
+
+    @Test fun twoEqualPaymentsInOneMinuteAreBothKept() {
+        val two = listOf(row(dec5, "08:10", 30, "BTS"), row(dec5, "08:10", 30, "BTS"))
+        assertEquals(2, match(two).items.size)
+        // Also when another picture shows them again, or only one of them.
+        assertEquals(2, match(two + two.map { it.copy(picture = 1) }).items.size)
+        assertEquals(2, match(two.take(1).map { it.copy(picture = 1) } + two).items.size)
+    }
+
+    @Test fun aLineAboveTheDateHeaderIsNotTickedUnlessAnotherPictureDatesIt() {
+        val cut = row(dec4, "23:10", 45, "Grab").copy(dateGuessed = true)
+        assertEquals("The picture doesn't show its day", match(listOf(cut)).items.single().hint)
+        val r = match(listOf(cut, row(dec5, "23:10", 45, "Grab").copy(picture = 1)))
+        assertEquals(dec5, r.items.single().date)
+        assertEquals(null, r.items.single().hint)
+    }
+
+    @Test fun anUnreadLineIsReportedUnlessAnotherPictureHasIt() {
+        val lost = listOf(app.expensetracker.ocr.UnreadLine(dec5, "16:50"))
+        assertEquals(listOf("5 Dec 16:50"), StatementMatcher.unread(lost, listOf(row(dec5, "16:49", 9))))
+        assertEquals(emptyList<String>(), StatementMatcher.unread(lost, listOf(row(dec5, "16:50", 9).copy(picture = 1))))
     }
 }

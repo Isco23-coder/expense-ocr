@@ -10,6 +10,7 @@ import app.expensetracker.ocr.ShopMemory
 import app.expensetracker.update.Updater
 import app.expensetracker.ocr.StatementParser
 import app.expensetracker.ocr.StatementRow
+import app.expensetracker.ocr.UnreadLine
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,8 @@ class PictureImporter(private val context: Context) {
     class Batch {
         val drafts = mutableListOf<Draft>()
         val rows = mutableListOf<StatementRow>()
+        val unread = mutableListOf<UnreadLine>()
+        var lists = 0
         var duplicates = 0
         var unrelated = 0
         var failed = 0
@@ -66,14 +69,17 @@ class PictureImporter(private val context: Context) {
             return
         }
         val scan = ReceiptReader.scan(context, img.path)
-        val listRows = StatementParser.parse(scan.lines, currency = currency)
+        val list = StatementParser.read(scan.lines, currency = currency)
+        val listRows = list.rows
         val single = ShopMemory.apply(context, ReceiptReader.parse(scan, currency))
         ScanLog.write(context, scan, single, currency, Updater.currentVersion)
         when {
             listRows.isNotEmpty() -> {
                 // Rows under no date header take the date printed elsewhere, or today.
                 val fallback = single.date ?: LocalDate.now()
-                batch.rows += listRows.map { if (it.date == null) it.copy(date = fallback) else it }
+                val picture = batch.lists++
+                batch.rows += listRows.map { it.copy(date = it.date ?: fallback, dateGuessed = it.date == null, picture = picture) }
+                batch.unread += list.unread
                 File(img.path).delete()
             }
             single.looksLikePayment || keepUnreadable ->

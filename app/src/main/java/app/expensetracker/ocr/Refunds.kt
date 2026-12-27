@@ -50,7 +50,10 @@ object Refunds {
     private fun sameName(x: String, y: String): Boolean = key(x).let { it.length >= 3 && it == key(y) }
 
     /** Money from a person or your own bank: it has nothing to do with a payment of the same size. */
-    private val transferRe = Regex("""\b(transfer|received?|top.?up|cash.?in|deposit|i?banking|salary|bayiibanking\w*)\b""", RegexOption.IGNORE_CASE)
+    private val transferRe = Regex("""\b(transfer|promptpay\w*|received?|top.?up|cash.?in|deposit|i?banking|salary|bayiibanking\w*)\b""", RegexOption.IGNORE_CASE)
+
+    /** Money in that is somebody paying you or your own top-up, not a shop returning a payment. */
+    fun isTransfer(name: String): Boolean = !isVoid(name) && transferRe.containsMatchIn(name)
 
     /** Returned money as a person would read it: "Grab" for "Grab - Refund". */
     fun shopOf(name: String): String = wordRe.findAll(name).map { it.value }.filterNot(::isLabel).joinToString(" ").ifBlank { "a shop" }
@@ -91,7 +94,7 @@ object Refunds {
                     sameName(r.name, o.name) -> if (from != null && to != null && gap <= SURE_MINUTES) Kind.SURE else Kind.MAYBE
                     // The very same amount came back later without saying why (or in Thai, which the
                     // scanner can't read). Unless it is a transfer, never call that spending unasked.
-                    !transferRe.containsMatchIn(r.name) -> Kind.MAYBE
+                    !isTransfer(r.name) -> Kind.MAYBE
                     else -> return@mapNotNull null
                 }
                 Triple(p, gap, kind)
