@@ -14,8 +14,8 @@ android {
         applicationId = "app.expensetracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 47
-        versionName = "1.24.2"
+        versionCode = 48
+        versionName = "1.25.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // The app looks here for new versions (a public GitHub repo, see updates/latest.json).
         val repo = (project.findProperty("updateRepo") as String?) ?: "Isco23-coder/expense-ocr"
@@ -49,6 +49,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    packaging {
+        // Tables for ciphers no PDF uses; they come with the PDF library and weigh 4 MB.
+        resources.excludes += "org/bouncycastle/pqc/**/*.properties"
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -78,6 +82,10 @@ dependencies {
     // Reads the text stored in statement PDFs, locked ones too. Only its public-key security uses
     // Bouncy Castle, which statements don't have.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
+    // Reads Thai shop names (assets/thai-names.ort), which ML Kit can't. The small build of the engine.
+    implementation("com.microsoft.onnxruntime:onnxruntime-mobile:1.18.0")
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.18.0")
 
     testImplementation("junit:junit:4.13.2")
     // On-device text recognition: reads the amount and date from a receipt or slip.

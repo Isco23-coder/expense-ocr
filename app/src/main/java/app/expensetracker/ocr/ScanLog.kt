@@ -12,17 +12,18 @@ import java.io.File
 object ScanLog {
     private fun file(context: Context) = File(context.cacheDir, "last-scan.txt")
 
-    fun format(scan: ReceiptReader.Scan, result: ReceiptReader.Result, currency: Currency, version: String): String = buildString {
+    fun format(scan: ReceiptReader.Scan, result: ReceiptReader.Result, currency: Currency, version: String, names: List<String> = emptyList()): String = buildString {
         appendLine("SlipSnap $version · ${currency.code}")
         appendLine("read: amount=${result.amountSatang} date=${result.date} category=${result.category} payment=${result.looksLikePayment}")
         appendLine("lines: left,top,right,bottom <tab> text")
         scan.lines.sortedBy { it.top }.forEach { appendLine("${it.left},${it.top},${it.right},${it.bottom}\t${it.text}") }
         appendLine("--- plain text ---")
         append(scan.text)
+        if (names.isNotEmpty()) append("\n--- names in the list ---\n" + names.joinToString("\n"))
     }
 
-    fun write(context: Context, scan: ReceiptReader.Scan, result: ReceiptReader.Result, currency: Currency, version: String) {
-        runCatching { file(context).writeText(format(scan, result, currency, version).take(20_000)) }
+    fun write(context: Context, scan: ReceiptReader.Scan, result: ReceiptReader.Result, currency: Currency, version: String, names: List<String> = emptyList()) {
+        runCatching { file(context).writeText(format(scan, result, currency, version, names).take(20_000)) }
     }
 
     fun writeText(context: Context, text: String) {

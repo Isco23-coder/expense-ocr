@@ -1,0 +1,4 @@
+thai-names.ort is the PaddleOCR Thai text recognition model (th_PP-OCRv5_mobile_rec),
+Copyright PaddlePaddle Authors, Apache License 2.0, https://github.com/PaddlePaddle/PaddleOCR
+converted to ONNX by RapidOCR (Apache License 2.0) and then to the ONNX Runtime format.
+It runs on ONNX Runtime, Copyright Microsoft Corporation, MIT License.

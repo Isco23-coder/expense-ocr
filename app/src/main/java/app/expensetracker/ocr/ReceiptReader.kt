@@ -339,9 +339,9 @@ object ReceiptReader {
 
     private val categoryKeys: List<Pair<Category, List<String>>> = listOf(
         Category.TRANSPORT to listOf("grab", "bolt", "bts", "mrt", "taxi", "airport rail", "ptt", "shell", "bangchak", "esso", "caltex", "parking", "rabbit",
-            "แท็กซี่", "ที่จอดรถ", "น้ำมัน", "ทางด่วน", "รถไฟฟ้า"),
+            "แท็กซี่", "ที่จอดรถ", "น้ำมัน", "ทางด่วน", "รถไฟฟ้า", "ปตท", "วินมอเตอร์ไซค์"),
         Category.FOOD to listOf("restaurant", "cafe", "café", "coffee", "starbucks", "kfc", "mcdonald", "food", "foodpanda", "lineman", "line man", "7-eleven", "7-11", "noodle", "bakery", "pizza", "sushi",
-            "สุกี้", "หมูกระทะ", "หมูทะ", "ชาบู", "ปิ้งย่าง", "บุฟเฟ่ต์", "ร้านอาหาร", "อาหาร", "ก๋วยเตี๋ยว", "ข้าว", "กาแฟ", "คาเฟ่", "ชานม", "ส้มตำ", "ไก่ทอด", "เบเกอรี่", "ขนม"),
+            "สุกี้", "หมูกระทะ", "หมูทะ", "ชาบู", "ปิ้งย่าง", "บุฟเฟ่ต์", "ร้านอาหาร", "อาหาร", "ก๋วยเตี๋ยว", "ข้าว", "กาแฟ", "คาเฟ่", "ชานม", "ส้มตำ", "ไก่ทอด", "เบเกอรี่", "ขนม", "เซเว่น"),
         Category.SHOPPING to listOf("lotus", "lotus's", "big c", "bigc", "city mart", "citymart", "tops", "makro", "shopee", "lazada", "central", "uniqlo", "watsons", "boots", "ikea", "mall",
             "เซ็นทรัล", "โลตัส", "แม็คโคร", "บิ๊กซี", "ห้างสรรพสินค้า"),
         Category.BILLS to listOf("ais", "true", "dtac", "electric", "electricity", "mea", "pea", "water", "internet", "insurance", "bill", "mpt", "ooredoo", "mytel",
@@ -351,10 +351,18 @@ object ReceiptReader {
         Category.FUN to listOf("cinema", "major", "netflix", "spotify", "steam", "game", "concert", "ticket"),
     )
 
+    /** Thai without tone marks and with one short-i shape: what the scanner misreads most ("บีกซี" for "บิ๊กซี"). */
+    private fun toneless(t: String) = t.filter { it !in '\u0E47'..'\u0E4E' }.map { if (it in '\u0E34'..'\u0E37') '\u0E34' else it }.joinToString("")
+
     fun findCategory(text: String): Category? {
         val low = text.lowercase()
-        return categoryKeys.firstOrNull { (_, keys) ->
+        categoryKeys.firstOrNull { (_, keys) ->
             keys.any { Regex("(?<![a-z])" + Regex.escape(it) + "(?![a-z])").containsMatchIn(low) }
+        }?.let { return it.first }
+        val bare = toneless(low)
+        // Short words would turn into other words without their marks (ข้าว, rice, into ขาว, white).
+        return categoryKeys.firstOrNull { (_, keys) ->
+            keys.any { k -> k.any { it in '\u0E01'..'\u0E2E' } && toneless(k).let { it.length >= 5 && it in bare } }
         }?.first
     }
 }

@@ -33,7 +33,12 @@ data class StatementRow(
 data class UnreadLine(val date: LocalDate?, val time: String)
 
 /** Everything read from one picture of a list. */
-data class Listing(val rows: List<StatementRow>, val unread: List<UnreadLine> = emptyList())
+data class Listing(
+    val rows: List<StatementRow>,
+    val unread: List<UnreadLine> = emptyList(),
+    /** Where in the picture each row's name stands, in the order of [rows]; its text is what was read there. */
+    val names: List<OcrLine?> = emptyList(),
+)
 
 /**
  * Reads a screenshot of a transaction LIST (TrueMoney "Transaction", K PLUS / Krungsri
@@ -246,6 +251,8 @@ object StatementParser {
         val used = amounts.map { it.line }.toSet() + pieces + headers.map { it.first }.toSet()
 
         val timesUsed = mutableListOf<OcrLine>()
+        val nameLefts = mutableListOf<Int>()
+        val nameSpots = mutableListOf<OcrLine>()
         val rows = amounts.mapNotNull { (line, satang, plus, before) ->
             val h = line.height
             // Where the amount column starts (the whole line, when name and amount came as one).
@@ -255,7 +262,7 @@ object StatementParser {
                 sorted.filter {
                     it !in used && !isTime(it.text) && it.right <= amountLeft + h &&
                         kotlin.math.abs(it.centerY - line.centerY) < h
-                }.minByOrNull { kotlin.math.abs(it.centerY - line.centerY) }?.text?.trim().orEmpty()
+                }.minByOrNull { kotlin.math.abs(it.centerY - line.centerY) }?.also { nameLefts += it.left }?.text?.trim().orEmpty()
             }.replace(signAtEndRe, "")
             val time = sorted.filter {
                 it !in used && isTime(it.text) && it.right <= amountLeft + h &&
@@ -267,6 +274,7 @@ object StatementParser {
             // Totals and balances have no time under them.
             if (plus == null && time == null) return@mapNotNull null
             val date = headers.lastOrNull { it.first.centerY < line.centerY }?.second
+            nameSpots += OcrLine(name, line.left, line.centerY - h, if (before.isEmpty()) line.left - h / 4 else line.right, line.centerY + h)
             StatementRow(
                 date = date,
                 time = time,
@@ -289,6 +297,9 @@ object StatementParser {
             val m = timeRe.find(t.text)!!
             UnreadLine(headers.lastOrNull { it.first.centerY < t.centerY }?.second, "%02d:%s".format(m.groupValues[1].toInt(), m.groupValues[2]))
         }
-        return Listing(rows, unread)
+        // Names share one left edge. It also finds a name the recogniser saw nothing of.
+        val nameLeft = nameLefts.sorted().let { it.getOrNull(it.size / 2) }
+        val names = nameSpots.map { n -> if (nameLeft == null || nameLeft >= n.right) null else n.copy(left = nameLeft - 6) }
+        return Listing(rows, unread, names)
     }
 }

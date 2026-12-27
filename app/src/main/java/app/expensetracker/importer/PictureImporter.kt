@@ -10,6 +10,7 @@ import app.expensetracker.ocr.ShopMemory
 import app.expensetracker.update.Updater
 import app.expensetracker.ocr.StatementParser
 import app.expensetracker.ocr.StatementRow
+import app.expensetracker.ocr.ThaiNames
 import app.expensetracker.ocr.UnreadLine
 import java.io.File
 import java.time.LocalDate
@@ -69,10 +70,10 @@ class PictureImporter(private val context: Context) {
             return
         }
         val scan = ReceiptReader.scan(context, img.path)
-        val list = StatementParser.read(scan.lines, currency = currency)
+        val list = ThaiNames.improve(context, img.path, StatementParser.read(scan.lines, currency = currency))
         val listRows = list.rows
         val single = ShopMemory.apply(context, ReceiptReader.parse(scan, currency))
-        ScanLog.write(context, scan, single, currency, Updater.currentVersion)
+        ScanLog.write(context, scan, single, currency, Updater.currentVersion, listRows.map { it.name })
         when {
             listRows.isNotEmpty() -> {
                 // Rows under no date header take the date printed elsewhere, or today.

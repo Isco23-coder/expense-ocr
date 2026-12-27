@@ -13,7 +13,10 @@ object Refunds {
     private const val MAX_DAYS = 3L
 
     private val labels = listOf("void", "voided", "refund", "refunded", "refunds", "reversal", "reversed", "cancelled", "canceled")
-    private val wordRe = Regex("""[\p{L}\p{N}]+""")
+    private val wordRe = Regex("""[\p{L}\p{M}\p{N}]+""")
+    // Thai writes no spaces between words: "คืนเงินจากร้าน". Tone marks are often misread.
+    private val thaiVoidRe = Regex("""ค[ืิี]นเง[ิีื]น|เง[ิีื]นค[ืิี]น|ยกเล[ิีื]ก""")
+    private val thaiTransferRe = Regex("""โอน|รับเง[ิีื]น|เต[ิีื]มเง[ิีื]น|ฝากเง[ิีื]น|เง[ิีื]นเด[ืิี]อน""")
 
     /** "refund" and the like, also with one letter misread in the longer words ("Refurd"). */
     private fun isLabel(word: String): Boolean {
@@ -26,6 +29,7 @@ object Refunds {
      * "Voided : SHOP", "Grab - Refund", "Refund from SHOP". It is the first or the last word.
      */
     fun isVoid(name: String): Boolean {
+        if (thaiVoidRe.containsMatchIn(name)) return true
         val words = wordRe.findAll(name).map { it.value }.toList()
         return words.isNotEmpty() && (isLabel(words.first()) || isLabel(words.last()))
     }
@@ -34,7 +38,7 @@ object Refunds {
 
     /** The shop's name without the refund wording, spaces and signs. */
     private fun key(name: String): String {
-        val words = wordRe.findAll(name).map { it.value.lowercase() }.toList()
+        val words = wordRe.findAll(thaiVoidRe.replace(name, " ")).map { it.value.lowercase() }.toList()
         val rest = words.filterNot(::isLabel)
         return (if (rest.size < words.size && rest.firstOrNull() in fillers) rest.drop(1) else rest).joinToString("")
     }
@@ -53,10 +57,10 @@ object Refunds {
     private val transferRe = Regex("""\b(transfer|promptpay\w*|received?|top.?up|cash.?in|deposit|i?banking|salary|bayiibanking\w*)\b""", RegexOption.IGNORE_CASE)
 
     /** Money in that is somebody paying you or your own top-up, not a shop returning a payment. */
-    fun isTransfer(name: String): Boolean = !isVoid(name) && transferRe.containsMatchIn(name)
+    fun isTransfer(name: String): Boolean = !isVoid(name) && (transferRe.containsMatchIn(name) || thaiTransferRe.containsMatchIn(name))
 
     /** Returned money as a person would read it: "Grab" for "Grab - Refund". */
-    fun shopOf(name: String): String = wordRe.findAll(name).map { it.value }.filterNot(::isLabel).joinToString(" ").ifBlank { "a shop" }
+    fun shopOf(name: String): String = wordRe.findAll(thaiVoidRe.replace(name, " ")).map { it.value }.filterNot(::isLabel).joinToString(" ").ifBlank { "a shop" }
 
     private fun distance(a: String, b: String): Int {
         var prev = IntArray(b.length + 1) { it }

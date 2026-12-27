@@ -1,8 +1,8 @@
 {
-  "versionCode": 47,
-  "versionName": "1.24.2",
-  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.24.2.apk",
-  "sha256": "3a82d31b5a71e2f30d7e19d8375cf3c53545eb1111e757340e9610cd75109d86",
-  "size": 28415497,
-  "notes": ["Tells you when a payment in a screenshot couldn't be read, instead of leaving it out silently", "Overlapping screenshots no longer add a Thai shop twice, and two equal payments in one minute are both kept", "Payments whose day isn't in the picture are left unticked"]
+  "versionCode": 48,
+  "versionName": "1.25.0",
+  "apk": "https://raw.githubusercontent.com/Isco23-coder/expense-ocr/main/updates/SlipSnap-1.25.0.apk",
+  "sha256": "af5f7661e180892c1f61b5492a623e848958b5b7621c6bba3797b76bfbfd898d",
+  "size": 39508756,
+  "notes": ["Reads Thai shop names in Transaction screenshots, on your phone", "Understands คืนเงิน and ยกเลิก as refunds, and gives more Thai shops the right category"]
 }
